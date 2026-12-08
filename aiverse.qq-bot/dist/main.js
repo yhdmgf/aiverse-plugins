@@ -37,6 +37,61 @@ async function buildClient() {
   return { instance, config };
 }
 
+/** QQ 内的控制命令，返回 true 表示已处理、不再进 agent。 */
+async function handleCommand(text, peer, messageId, instance) {
+  const name = text.slice(1).split(/\s+/)[0].toLowerCase();
+  const say = async (body) => {
+    try {
+      await instance.reply(peer, messageId, body);
+    } catch (e) {
+      store.log('命令回复失败：' + String((e && e.message) || e));
+    }
+  };
+
+  if (['new', 'reset', '新对话', '重开'].indexOf(name) >= 0) {
+    const old = bridge.resetPeer(peer);
+    await say(old
+      ? '已开新对话，旧会话 ' + old.slice(0, 8) + ' 还留在应用里。'
+      : '当前还没有绑定会话，下一条消息会新建一个。');
+    return true;
+  }
+  if (['stop', 'cancel', '中断', '停止'].indexOf(name) >= 0) {
+    const sessionId = bridge.currentSession(peer);
+    if (!sessionId) {
+      await say('还没有会话。');
+      return true;
+    }
+    try {
+      await rpc.hostCall('host.chat.stop', { sessionId });
+      await say('已中断当前回复。');
+    } catch (e) {
+      await say('中断失败：' + String((e && e.message) || e));
+    }
+    return true;
+  }
+  if (['status', '状态'].indexOf(name) >= 0) {
+    const sessionId = bridge.currentSession(peer);
+    if (!sessionId) {
+      await say('未绑定会话，发一条消息就会新建。');
+      return true;
+    }
+    let detail = '会话 ' + sessionId.slice(0, 8);
+    try {
+      const info = await rpc.hostCall('host.chat.getRunState', { sessionId });
+      detail += '，状态 ' + ((info && info.run && info.run.status) || '未知');
+    } catch (e) {
+      detail += '（读取状态失败）';
+    }
+    await say(detail);
+    return true;
+  }
+  if (['help', '帮助', '?'].indexOf(name) >= 0) {
+    await say('/new 新对话　/stop 中断　/status 状态　/help 帮助');
+    return true;
+  }
+  return false;
+}
+
 async function onIncoming(event, instance, config) {
   const { peer, text, messageId } = event;
   if (!config.enabled) {
@@ -51,6 +106,11 @@ async function onIncoming(event, instance, config) {
       /* 提示失败不影响后续 */
     }
     return;
+  }
+  const command = text.trim();
+  if (command.startsWith('/')) {
+    const handled = await handleCommand(command, peer, messageId, instance);
+    if (handled) return;
   }
   store.log('收到 ' + bridge.peerKey(peer) + '：' + text.slice(0, 60));
   const result = await bridge.handleMessage(peer, text, messageId, config);

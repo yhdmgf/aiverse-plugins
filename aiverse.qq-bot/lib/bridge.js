@@ -163,4 +163,27 @@ function splitReply(text, limit) {
   return parts;
 }
 
-module.exports = { handleMessage, splitReply, peerKey, ensureSession, isAllowed };
+
+/** 当前对端绑定的会话 id（没有则空串）。 */
+function currentSession(peer) {
+  const state = store.readState();
+  const record = state.peers[peerKey(peer)];
+  return record ? record.sessionId : '';
+}
+
+/**
+ * 解除对端与会话的绑定：下次消息会新建会话。
+ * 旧会话本身不删，仍能在应用的会话列表里翻到。
+ */
+function resetPeer(peer) {
+  const state = store.readState();
+  const key = peerKey(peer);
+  const old = state.peers[key];
+  if (!old) return '';
+  delete state.peers[key];
+  store.writeState(state);
+  store.log('解除 ' + key + ' 与会话 ' + old.sessionId + ' 的绑定');
+  return old.sessionId;
+}
+
+module.exports = { handleMessage, splitReply, peerKey, ensureSession, isAllowed, currentSession, resetPeer };
