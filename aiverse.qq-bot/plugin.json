@@ -1,11 +1,13 @@
 {
   "id": "aiverse.qq-bot",
   "manifestVersion": 1,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "aiverse",
   "license": "MIT",
   "icon": "message-circle",
-  "engines": { "pluginApi": "^1.0.0" },
+  "engines": {
+    "pluginApi": "^1.0.0"
+  },
   "name": {
     "default": "QQ Bot Bridge",
     "zh-CN": "QQ 机器人"
@@ -23,12 +25,19 @@
   "contributes": {
     "configPage": "pages/config.html",
     "hooks": [
-      { "id": "boot", "event": "app.started", "handler": "hooks.boot" }
+      {
+        "id": "boot",
+        "event": "app.started",
+        "handler": "hooks.boot"
+      }
     ],
     "tools": [
       {
         "id": "status",
-        "title": { "default": "QQ Bot status", "zh-CN": "QQ 机器人状态" },
+        "title": {
+          "default": "QQ Bot status",
+          "zh-CN": "QQ 机器人状态"
+        },
         "description": {
           "default": "Report connection state, bound AppID and whitelist.",
           "zh-CN": "查看连接状态、已绑定的 AppID 与白名单。"
@@ -38,7 +47,10 @@
       },
       {
         "id": "send",
-        "title": { "default": "Send QQ message", "zh-CN": "发 QQ 消息" },
+        "title": {
+          "default": "Send QQ message",
+          "zh-CN": "发 QQ 消息"
+        },
         "description": {
           "default": "Push a text message to a QQ user or group (active push, no reply context needed).",
           "zh-CN": "主动给某个 QQ 用户或群发一条文本（不依赖回复上下文）。"

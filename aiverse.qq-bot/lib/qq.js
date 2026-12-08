@@ -102,8 +102,20 @@ class QQBotClient {
     };
   }
 
+  /**
+   * 取 access_token。腾讯给的只有 2 小时，所以这里做两层处理：
+   * 到期前 60 秒就当作过期；同一时刻只发一次换取请求（单飞），避免并发重复换。
+   */
   async accessToken(force) {
     if (!force && this.token && Date.now() < this.tokenExpiresAt - 60000) return this.token;
+    if (this.tokenPromise) return this.tokenPromise;
+    this.tokenPromise = this.fetchToken().finally(() => {
+      this.tokenPromise = null;
+    });
+    return this.tokenPromise;
+  }
+
+  async fetchToken() {
     if (!this.config.appId) throw new Error('未填写 AppID');
     if (!this.config.appSecret) throw new Error('未填写 AppSecret');
     const res = await request(TOKEN_URL, { method: 'POST' }, {
@@ -166,7 +178,7 @@ class QQBotClient {
   }
 
   async connect() {
-    const token = await this.accessToken(true);
+    const token = await this.accessToken(false);
     const info = await request(API_BASE + '/gateway', {
       headers: { Authorization: 'QQBot ' + token },
     });
