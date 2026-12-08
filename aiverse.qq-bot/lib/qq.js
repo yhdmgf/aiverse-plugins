@@ -83,6 +83,8 @@ class QQBotClient {
     this.heartbeatTimer = null;
     this.reconnectTimer = null;
     this.reconnectDelay = 2000;
+    /** 上一次收到心跳 ACK 的时间；长时间没有说明连接假死。 */
+    this.lastAckAt = 0;
     this.stopped = true;
     this.status = 'idle';
     this.botInfo = null;
@@ -130,13 +132,25 @@ class QQBotClient {
   }
 
   async api(method, apiPath, body) {
-    const token = await this.accessToken(false);
     const url =
       (this.config.sandbox && apiPath.indexOf('/sandbox') !== 0 ? '/sandbox' : '') + apiPath;
-    return request(API_BASE + url, {
-      method,
-      headers: { Authorization: 'QQBot ' + token },
-    }, body);
+    const send = async (force) => {
+      const token = await this.accessToken(force);
+      return request(API_BASE + url, {
+        method,
+        headers: { Authorization: 'QQBot ' + token },
+      }, body);
+    };
+    try {
+      return await send(false);
+    } catch (error) {
+      // token 在别处被刷新、或服务端提前作废时，强制换一次再试，避免 401 后彻底不回消息。
+      if (!/HTTP 401|token|鉴权|unauthorized/i.test(String((error && error.message) || ''))) throw error;
+      log('接口鉴权失败，重新换 token 后重试：' + String((error && error.message) || ''));
+      this.token = '';
+      this.tokenExpiresAt = 0;
+      return send(true);
+    }
   }
 
   async start() {
@@ -200,7 +214,15 @@ class QQBotClient {
     };
     ws.onclose = (event) => {
       if (this.stopped) return;
-      log('网关断开（' + (event && event.code) + '），准备重连');
+      const code = (event && event.code) || 0;
+      // 4004 = token 无效，4014 = 鉴权失败；这两种必须丢掉旧 token 再连。
+      if (code === 4004 || code === 4014) {
+        this.token = '';
+        this.tokenExpiresAt = 0;
+        this.sessionId = null;
+        this.lastSeq = null;
+      }
+      log('网关断开（' + code + '），准备重连');
       this.status = 'reconnecting';
       this.scheduleReconnect();
     };
@@ -235,11 +257,12 @@ class QQBotClient {
     }
   }
 
-  identify() {
+  async identify() {
+    const token = await this.accessToken(true);
     this.sendRaw({
       op: OP_IDENTIFY,
       d: {
-        token: 'QQBot ' + this.token,
+        token: 'QQBot ' + token,
         intents: INTENT_GROUP_AND_C2C,
         shard: [0, 1],
         properties: { $os: 'android', $browser: 'aiverse', $device: 'aiverse' },
@@ -247,14 +270,15 @@ class QQBotClient {
     });
   }
 
-  resume() {
+  async resume() {
     if (!this.sessionId) {
-      this.identify();
+      await this.identify();
       return;
     }
+    const token = await this.accessToken(false);
     this.sendRaw({
       op: OP_RESUME,
-      d: { token: 'QQBot ' + this.token, session_id: this.sessionId, seq: this.lastSeq || 0 },
+      d: { token: 'QQBot ' + token, session_id: this.sessionId, seq: this.lastSeq || 0 },
     });
   }
 
@@ -266,13 +290,25 @@ class QQBotClient {
         this.reconnectDelay = 2000;
         const interval = Number(payload.d && payload.d.heartbeat_interval) || 30000;
         if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+        this.lastAckAt = Date.now();
         this.heartbeatTimer = setInterval(() => {
+          // 两个心跳周期都没回 ACK，说明连接假死（切网/休眠后常见），主动断开走重连。
+          if (this.lastAckAt && Date.now() - this.lastAckAt > interval * 2 + 10000) {
+            log('心跳无响应，主动断开重连');
+            try {
+              this.ws && this.ws.close();
+            } catch (e) {
+              /* 忽略 */
+            }
+            return;
+          }
           if (this.ws) this.ws.send(JSON.stringify({ op: OP_HEARTBEAT, d: this.lastSeq }));
         }, interval);
-        this.resume();
+        void this.resume();
         break;
       }
       case OP_HEARTBEAT_ACK:
+        this.lastAckAt = Date.now();
         break;
       case OP_RECONNECT:
         log('服务端要求重连');
@@ -286,7 +322,9 @@ class QQBotClient {
         log('会话失效，重新 identify');
         this.sessionId = null;
         this.lastSeq = null;
-        this.identify();
+        this.token = '';
+        this.tokenExpiresAt = 0;
+        void this.identify();
         break;
       case OP_DISPATCH:
         this.handleDispatch(payload.t, payload.d);

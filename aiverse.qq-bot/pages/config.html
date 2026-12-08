@@ -108,6 +108,17 @@
 </div>
 
 <div class="card">
+  <h2>QQ 内命令</h2>
+  <div class="sub" style="margin-bottom:8px">在 QQ 里直接发给机器人，群聊需要 @ 它。</div>
+  <div class="switch"><span>/new<small>解除当前会话绑定，下一条消息新开一个（旧会话保留在应用里）</small></span></div>
+  <div class="switch"><span>/model<small>列出所有可用模型并编号，回一个数字就把当前会话切过去</small></span></div>
+  <div class="switch"><span>/stop<small>中断正在生成的回复，队列里的下一条不受影响</small></span></div>
+  <div class="switch"><span>/status<small>看当前绑定的会话、运行状态和正在用的模型</small></span></div>
+  <div class="switch"><span>/help<small>再列一遍这几条命令</small></span></div>
+  <div class="hint">中文别名同样有效：/新对话、/模型、/中断、/状态、/帮助。编号选择 5 分钟内有效。</div>
+</div>
+
+<div class="card">
   <h2>最近日志</h2>
   <pre id="logs">—</pre>
   <div class="row"><button id="refresh" class="ghost">刷新</button></div>

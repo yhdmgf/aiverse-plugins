@@ -1,7 +1,7 @@
 {
   "id": "aiverse.qq-bot",
   "manifestVersion": 1,
-  "version": "0.1.2",
+  "version": "0.1.4",
   "publisher": "aiverse",
   "license": "MIT",
   "icon": "message-circle",
@@ -58,6 +58,18 @@
         "handler": "tools.send",
         "inputSchema": "schemas/send.input.json"
       }
-    ]
+    ],
+    "overlay": {
+      "purpose": "在桌面上显示 QQ 机器人的连接状态，顺带降低后台进程被回收的概率",
+      "surfaces": [
+        {
+          "id": "status",
+          "page": "pages/overlay.html",
+          "width": 132,
+          "height": 64,
+          "draggable": true
+        }
+      ]
+    }
   }
 }

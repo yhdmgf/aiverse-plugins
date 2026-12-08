@@ -57,7 +57,7 @@ function readConfig() {
   merged.appId = String(merged.appId || '').trim();
   merged.allowUsers = normalizeList(merged.allowUsers);
   merged.allowGroups = normalizeList(merged.allowGroups);
-  merged.runTimeoutMs = clampNumber(merged.runTimeoutMs, 30000, 900000, DEFAULT_CONFIG.runTimeoutMs);
+  merged.runTimeoutMs = clampNumber(merged.runTimeoutMs, 30000, 240000, DEFAULT_CONFIG.runTimeoutMs);
   merged.maxReplyChars = clampNumber(merged.maxReplyChars, 200, 2000, DEFAULT_CONFIG.maxReplyChars);
   merged.groupReplyMode = merged.groupReplyMode === 'auto' ? 'auto' : 'at';
   return merged;

@@ -37,6 +37,124 @@ async function buildClient() {
   return { instance, config };
 }
 
+
+let overlayId = '';
+let overlaySupported = true;
+let lastOverlayText = '';
+
+function overlayStatusText() {
+  if (!client) return '未连接';
+  const snap = client.snapshot();
+  if (snap.status === 'online') return '在线 ' + (snap.bot ? snap.bot.username : '');
+  if (snap.status === 'connecting') return '连接中';
+  if (snap.status === 'reconnecting') return '重连中';
+  return '未连接';
+}
+
+/** 悬浮窗只做状态显示与保活，创建失败（没授权）不影响主链路。 */
+async function ensureOverlay() {
+  if (!overlaySupported) return;
+  if (overlayId) return;
+  try {
+    const created = await rpc.hostCall('host.overlay.create', { surface: 'status' });
+    overlayId = (created && created.overlayId) || '';
+    store.log('悬浮窗已创建：' + overlayId);
+    void pushOverlay();
+  } catch (e) {
+    overlaySupported = false;
+    store.log('悬浮窗创建失败（需要悬浮窗权限）：' + String((e && e.message) || e));
+  }
+}
+
+async function pushOverlay() {
+  if (!overlayId) return;
+  const text = overlayStatusText();
+  if (text === lastOverlayText) return;
+  lastOverlayText = text;
+  try {
+    await rpc.hostCall('host.overlay.postMessage', {
+      overlayId,
+      payload: { text, online: text.indexOf('在线') === 0 },
+    });
+  } catch (e) {
+    /* 悬浮窗关掉后不再重试，等下次连接再建 */
+    overlayId = '';
+  }
+}
+
+async function closeOverlay() {
+  if (!overlayId) return;
+  try {
+    await rpc.hostCall('host.overlay.close', { overlayId });
+  } catch (e) {
+    /* 忽略 */
+  }
+  overlayId = '';
+}
+
+/** /model 的待选列表：peer → { items, expiresAt }。 */
+const modelChoices = new Map();
+const MODEL_CHOICE_TTL_MS = 5 * 60 * 1000;
+
+async function collectModels() {
+  const res = await rpc.hostCall('host.model.listProviders', {});
+  const providers = (res && res.providers) || [];
+  const items = [];
+  for (const provider of providers) {
+    if (provider.enabled === false) continue;
+    let models = [];
+    try {
+      const listed = await rpc.hostCall('host.model.listModels', { providerId: provider.id });
+      models = (listed && listed.models) || [];
+    } catch (e) {
+      models = [];
+    }
+    for (const model of models) {
+      items.push({
+        providerId: provider.id,
+        providerName: provider.name || provider.id,
+        model: model.id,
+      });
+    }
+    if (models.length === 0) {
+      const fallback = provider.selectedModel || provider.defaultModel;
+      if (fallback) {
+        items.push({ providerId: provider.id, providerName: provider.name || provider.id, model: fallback });
+      }
+    }
+  }
+  return items;
+}
+
+function rememberModelChoice(peer, items) {
+  modelChoices.set(bridge.peerKey(peer), { items, expiresAt: Date.now() + MODEL_CHOICE_TTL_MS });
+}
+
+function takeModelChoice(peer) {
+  const key = bridge.peerKey(peer);
+  const record = modelChoices.get(key);
+  if (!record) return null;
+  if (record.expiresAt < Date.now()) {
+    modelChoices.delete(key);
+    return null;
+  }
+  return record;
+}
+
+async function currentModelLabel(peer) {
+  const sessionId = bridge.currentSession(peer);
+  if (!sessionId) return '';
+  try {
+    const res = await rpc.hostCall('host.chat.getSession', { sessionId });
+    const model = res && res.session && res.session.model;
+    const providerId = res && res.session && res.session.providerId;
+    if (!model) return '';
+    return providerId ? providerId + ' / ' + model : model;
+  } catch (e) {
+    return '';
+  }
+}
+
 /** QQ 内的控制命令，返回 true 表示已处理、不再进 agent。 */
 async function handleCommand(text, peer, messageId, instance) {
   const name = text.slice(1).split(/\s+/)[0].toLowerCase();
@@ -82,11 +200,27 @@ async function handleCommand(text, peer, messageId, instance) {
     } catch (e) {
       detail += '（读取状态失败）';
     }
+    const modelLabel = await currentModelLabel(peer);
+    if (modelLabel) detail += '，模型 ' + modelLabel;
     await say(detail);
     return true;
   }
+  if (['model', 'models', '模型'].indexOf(name) >= 0) {
+    const items = await collectModels();
+    if (!items.length) {
+      await say('没有可用的模型，先在应用里配置供应商和模型。');
+      return true;
+    }
+    const current = await currentModelLabel(peer);
+    rememberModelChoice(peer, items);
+    const lines = items.slice(0, 30).map((item, index) =>
+      (index + 1) + '. ' + item.providerName + ' / ' + item.model);
+    await say((current ? '当前：' + current + '\n' : '') +
+      '回复数字切换模型（5 分钟内有效）：\n' + lines.join('\n'));
+    return true;
+  }
   if (['help', '帮助', '?'].indexOf(name) >= 0) {
-    await say('/new 新对话　/stop 中断　/status 状态　/help 帮助');
+    await say('/new 新对话　/model 切换模型　/stop 中断　/status 状态　/help 帮助');
     return true;
   }
   return false;
@@ -112,18 +246,69 @@ async function onIncoming(event, instance, config) {
     const handled = await handleCommand(command, peer, messageId, instance);
     if (handled) return;
   }
+  const picked = text.trim();
+  if (/^\d{1,2}$/.test(picked)) {
+    const choice = takeModelChoice(peer);
+    if (choice) {
+      const index = Number(picked) - 1;
+      const item = choice.items[index];
+      if (!item) {
+        await instance.reply(peer, messageId, '没有第 ' + picked + ' 项，发 /model 重新看列表。');
+        return;
+      }
+      const sessionId = bridge.currentSession(peer);
+      if (!sessionId) {
+        await instance.reply(peer, messageId, '先发一条消息建会话，再切模型。');
+        return;
+      }
+      try {
+        await rpc.hostCall('host.chat.setModel', {
+          sessionId,
+          providerId: item.providerId,
+          model: item.model,
+        });
+        modelChoices.delete(bridge.peerKey(peer));
+        await instance.reply(peer, messageId, '已切到 ' + item.providerName + ' / ' + item.model);
+      } catch (e) {
+        const message = String((e && e.message) || e);
+        if (/METHOD_UNKNOWN|host\.chat\.setModel/.test(message)) {
+          await instance.reply(peer, messageId, '当前应用版本不支持插件切模型，请更新到支持 host.chat.setModel 的版本。');
+        } else {
+          await instance.reply(peer, messageId, '切换失败：' + message);
+        }
+      }
+      return;
+    }
+  }
   store.log('收到 ' + bridge.peerKey(peer) + '：' + text.slice(0, 60));
-  const result = await bridge.handleMessage(peer, text, messageId, config);
+  const result = await Promise.race([
+    bridge.handleMessage(peer, text, messageId, config),
+    new Promise((resolve) => setTimeout(
+      () => resolve({ ok: false, empty: true, timeout: true }),
+      Math.max(30000, Number(config.runTimeoutMs) || 180000) + 60000
+    )),
+  ]);
   if (!result.ok) {
     try {
-      await instance.reply(peer, messageId, '这条还在处理，等它跑完再发新的。');
+      await instance.reply(peer, messageId, result.timeout ? '这条跑太久了，先停在应用里，稍后在会话里看结果。' : '这条还在处理，等它跑完再发新的。');
     } catch (e) {
       /* 忽略 */
     }
     return;
   }
   for (const chunk of bridge.splitReply(result.text, config.maxReplyChars)) {
-    await instance.reply(peer, messageId, chunk);
+    try {
+      await instance.reply(peer, messageId, chunk);
+    } catch (e) {
+      const detail = String((e && e.message) || e);
+      // 被动回复窗口（腾讯限制：同一条消息 5 分钟内、最多回 5 条）过了，退回主动消息。
+      if (/msg_id|message_id|过期|超时|无效/i.test(detail)) {
+        store.log('被动回复失败，改用主动消息：' + detail);
+        await instance.push(peer, chunk);
+      } else {
+        throw e;
+      }
+    }
   }
 }
 
@@ -179,6 +364,7 @@ async function boot() {
     const instance = await ensureClient();
     await instance.start();
     store.log('已连接 QQ 网关');
+    void ensureOverlay();
   } catch (error) {
     store.log('自动连接失败：' + String((error && error.message) || error));
   }
@@ -232,6 +418,7 @@ const handlers = {
     try {
       const instance = await ensureClient();
       const snap = await instance.start();
+      void ensureOverlay();
       return { ok: true, runtime: snap };
     } catch (error) {
       return { ok: false, error: String((error && error.message) || error) };
@@ -240,6 +427,7 @@ const handlers = {
 
   'ui.disconnect': async () => {
     if (client) await client.stop();
+    await closeOverlay();
     return { ok: true, runtime: client ? client.snapshot() : { status: 'idle' } };
   },
 
@@ -289,5 +477,10 @@ process.on('SIGTERM', async () => {
   if (client) await client.stop();
   process.exit(0);
 });
+
+// 定时同步悬浮窗状态（内容没变不会重复发）。
+setInterval(() => {
+  if (overlayId) void pushOverlay();
+}, 30000).unref();
 
 // stdin 由 rpc.start() 保持监听，进程常驻。
