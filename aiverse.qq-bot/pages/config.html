@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QQ 机器人</title>
+<script src="/__aicode/aicode.js"></script>
+<style>
+  :root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --sub:#6c6c70;
+          --line:#d8d8de; --accent:#0a84ff; --ok:#30a14e; --bad:#e5484d; --warn:#e08c00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#000; --card:#1c1c1e; --text:#f2f2f7; --sub:#98989d; --line:#38383a; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; padding:14px 14px 40px; background:var(--bg); color:var(--text);
+         font:14px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  h1 { font-size:19px; margin:0 0 2px; }
+  h2 { font-size:14px; margin:0 0 10px; }
+  .sub { color:var(--sub); font-size:12.5px; }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin-top:12px; }
+  label { display:block; font-size:12.5px; font-weight:600; margin:10px 0 5px; color:var(--sub); }
+  label:first-child { margin-top:0; }
+  input, select, textarea {
+    width:100%; padding:9px 11px; font-size:14px; font-family:inherit;
+    border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text);
+  }
+  textarea { min-height:56px; resize:vertical; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  button { padding:9px 14px; font-size:13.5px; font-family:inherit; font-weight:600;
+    border:none; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button.danger { background:transparent; color:var(--bad); border:1px solid var(--bad); }
+  button:disabled { opacity:.45; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .row > button { flex:1 1 auto; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:99px; font-size:11px; font-weight:600; }
+  .pill.ok { background:rgba(48,161,78,.15); color:var(--ok); }
+  .pill.bad { background:rgba(229,72,77,.15); color:var(--bad); }
+  .pill.warn { background:rgba(224,140,0,.15); color:var(--warn); }
+  .pill.off { background:rgba(120,120,128,.18); color:var(--sub); }
+  .switch { display:flex; align-items:center; justify-content:space-between; gap:10px;
+            padding:9px 0; border-bottom:1px solid var(--line); }
+  .switch:last-of-type { border-bottom:none; }
+  .switch span { font-size:13.5px; }
+  .switch small { display:block; color:var(--sub); font-size:11.5px; font-weight:400; }
+  pre { margin:9px 0 0; padding:9px; border-radius:9px; background:rgba(120,120,128,.10);
+        font-size:11.5px; line-height:1.5; max-height:220px; overflow:auto; white-space:pre-wrap; }
+  .hint { margin-top:6px; color:var(--sub); font-size:11.5px; }
+  .warn { color:var(--warn); }
+</style>
+</head>
+<body>
+<h1>QQ 机器人 <span id="pill" class="pill off">未连接</span></h1>
+<div class="sub">官方 QQ Bot 通道：私聊 / 群 @ → AiVerse 会话 → 文本回复</div>
+
+<div class="card">
+  <h2>凭据</h2>
+  <label>AppID</label>
+  <input id="appId" placeholder="从 q.qq.com 机器人管理端复制">
+  <label>AppSecret</label>
+  <input id="appSecret" type="password" placeholder="留空表示不修改">
+  <div class="hint" id="secretHint">密钥保存在宿主 secrets，不写进配置文件。</div>
+  <div class="switch" style="margin-top:8px">
+    <span>沙箱环境<small>沙箱 AppID 需开启，正式环境保持关闭</small></span>
+    <input type="checkbox" id="sandbox" style="width:auto">
+  </div>
+</div>
+
+<div class="card">
+  <h2>接入范围</h2>
+  <div class="switch">
+    <span>启用插件<small>关闭后不再自动连接，也不处理消息</small></span>
+    <input type="checkbox" id="enabled" style="width:auto">
+  </div>
+  <div class="switch">
+    <span>允许所有来源<small class="warn">任何人私聊或拉群都能驱动你的手机，谨慎开启</small></span>
+    <input type="checkbox" id="allowAll" style="width:auto">
+  </div>
+  <label>用户白名单（user_openid，逗号或换行分隔）</label>
+  <textarea id="allowUsers" placeholder="一次一个 openid"></textarea>
+  <label>群白名单（group_openid）</label>
+  <textarea id="allowGroups" placeholder="一次一个 group_openid"></textarea>
+  <label>群内回复策略</label>
+  <select id="groupReplyMode">
+    <option value="at">仅 @ 机器人时回复</option>
+    <option value="auto">收到消息就回复</option>
+  </select>
+</div>
+
+<div class="card">
+  <h2>运行</h2>
+  <div class="switch">
+    <span>自动放行工具审批<small class="warn">等于把手机权限交给 QQ 里的人，只建议在只读场景开启</small></span>
+    <input type="checkbox" id="autoApproveTools" style="width:auto">
+  </div>
+  <label>单条消息最大长度</label>
+  <input id="maxReplyChars" type="number" min="200" max="2000" step="50">
+  <label>等待回复超时（秒）</label>
+  <input id="runTimeoutMs" type="number" min="30" max="900" step="30">
+  <div class="row">
+    <button id="save">保存</button>
+    <button id="test" class="ghost">测试凭据</button>
+  </div>
+  <div class="row">
+    <button id="connect">连接</button>
+    <button id="disconnect" class="danger">断开</button>
+  </div>
+  <div class="hint" id="runtimeHint">—</div>
+</div>
+
+<div class="card">
+  <h2>最近日志</h2>
+  <pre id="logs">—</pre>
+  <div class="row"><button id="refresh" class="ghost">刷新</button></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  function invoke(handler, args) {
+    if (typeof aicode === 'undefined' || typeof aicode.invoke !== 'function') {
+      return Promise.reject(new Error('页面桥不可用'));
+    }
+    return aicode.invoke(handler, args || {});
+  }
+
+  function setPill(state) {
+    var pill = $('pill');
+    var map = {
+      online: ['ok', '已连接'],
+      connecting: ['warn', '连接中'],
+      reconnecting: ['warn', '重连中'],
+      error: ['bad', '连接失败'],
+      idle: ['off', '未连接']
+    };
+    var item = map[state] || ['off', state || '未连接'];
+    pill.className = 'pill ' + item[0];
+    pill.textContent = item[1];
+  }
+
+  function fill(data) {
+    if (!data) return;
+    $('appId').value = data.appId || '';
+    $('enabled').checked = !!data.enabled;
+    $('allowAll').checked = !!data.allowAll;
+    $('sandbox').checked = !!data.sandbox;
+    $('autoApproveTools').checked = !!data.autoApproveTools;
+    $('allowUsers').value = (data.allowUsers || []).join('\n');
+    $('allowGroups').value = (data.allowGroups || []).join('\n');
+    $('groupReplyMode').value = data.groupReplyMode || 'at';
+    $('maxReplyChars').value = data.maxReplyChars || 1800;
+    $('runTimeoutMs').value = Math.round((data.runTimeoutMs || 180000) / 1000);
+    $('secretHint').textContent = data.hasSecret
+      ? '密钥已保存（显示为占位，重新填写才会覆盖）'
+      : '密钥保存在宿主 secrets，不写进配置文件。';
+    var rt = (data.runtime || {});
+    setPill(rt.status);
+    var bot = rt.bot ? rt.bot.username + '（' + rt.bot.id + '）' : '—';
+    $('runtimeHint').textContent = '机器人：' + bot + '　会话：' + (rt.sessionId || '—') +
+      '　数据目录：' + (data.dataDir || '—');
+  }
+
+  function payload() {
+    var out = {
+      appId: $('appId').value.trim(),
+      enabled: $('enabled').checked,
+      allowAll: $('allowAll').checked,
+      sandbox: $('sandbox').checked,
+      autoApproveTools: $('autoApproveTools').checked,
+      allowUsers: $('allowUsers').value,
+      allowGroups: $('allowGroups').value,
+      groupReplyMode: $('groupReplyMode').value,
+      maxReplyChars: Number($('maxReplyChars').value) || 1800,
+      runTimeoutMs: (Number($('runTimeoutMs').value) || 180) * 1000
+    };
+    var secret = $('appSecret').value.trim();
+    if (secret) out.appSecret = secret;
+    return out;
+  }
+
+  function refreshLogs() {
+    invoke('ui.logs', { limit: 60 }).then(function (r) {
+      $('logs').textContent = (r && r.logs && r.logs.length) ? r.logs.join('\n') : '（暂无日志）';
+    }).catch(function (e) {
+      $('logs').textContent = '读取日志失败：' + e.message;
+    });
+  }
+
+  function refresh() {
+    return invoke('ui.status', {}).then(fill).then(refreshLogs).catch(function (e) {
+      $('runtimeHint').textContent = '读取状态失败：' + e.message;
+    });
+  }
+
+  $('save').onclick = function () {
+    invoke('ui.config.save', payload()).then(function (r) {
+      $('appSecret').value = '';
+      fill(r);
+      refreshLogs();
+    }).catch(function (e) { alert('保存失败：' + e.message); });
+  };
+
+  $('test').onclick = function () {
+    invoke('ui.test', {}).then(function (r) {
+      alert(r.ok ? r.message : ('测试失败：' + r.error));
+      refreshLogs();
+    }).catch(function (e) { alert('测试失败：' + e.message); });
+  };
+
+  $('connect').onclick = function () {
+    invoke('ui.connect', {}).then(function (r) {
+      if (!r.ok) alert('连接失败：' + r.error);
+      refresh();
+    }).catch(function (e) { alert('连接失败：' + e.message); });
+  };
+
+  $('disconnect').onclick = function () {
+    invoke('ui.disconnect', {}).then(refresh).catch(function (e) { alert('断开失败：' + e.message); });
+  };
+
+  $('refresh').onclick = refresh;
+  refresh();
+})();
+</script>
+</body>
+</html>

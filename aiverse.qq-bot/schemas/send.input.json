@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": ["c2c", "group"],
+      "description": "发送目标类型：c2c 私聊，group 群聊。默认 c2c。"
+    },
+    "peerId": {
+      "type": "string",
+      "description": "私聊的 user_openid，或群的 group_openid。"
+    },
+    "text": {
+      "type": "string",
+      "description": "要发送的文本，过长会自动按段落切分。"
+    }
+  },
+  "required": ["peerId", "text"]
+}

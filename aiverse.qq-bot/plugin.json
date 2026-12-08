@@ -1,0 +1,51 @@
+{
+  "id": "aiverse.qq-bot",
+  "manifestVersion": 1,
+  "version": "0.1.0",
+  "publisher": "aiverse",
+  "license": "MIT",
+  "icon": "message-circle",
+  "engines": { "pluginApi": "^1.0.0" },
+  "name": {
+    "default": "QQ Bot Bridge",
+    "zh-CN": "QQ 机器人"
+  },
+  "description": {
+    "default": "Bridge Tencent's official QQ bot channel to AiVerse sessions: one independent session per QQ private chat or group, text in and text out.",
+    "zh-CN": "把腾讯官方 QQ 机器人接到 AiVerse：每个 QQ 私聊或群对应一个独立会话，收文本、回文本。需在 q.qq.com 建应用并填 AppID / AppSecret。"
+  },
+  "repository": "https://github.com/yhdmgf/aiverse-plugins",
+  "runtime": {
+    "type": "javascript",
+    "entry": "dist/main.js",
+    "resident": true
+  },
+  "contributes": {
+    "configPage": "pages/config.html",
+    "hooks": [
+      { "id": "boot", "event": "app.started", "handler": "hooks.boot" }
+    ],
+    "tools": [
+      {
+        "id": "status",
+        "title": { "default": "QQ Bot status", "zh-CN": "QQ 机器人状态" },
+        "description": {
+          "default": "Report connection state, bound AppID and whitelist.",
+          "zh-CN": "查看连接状态、已绑定的 AppID 与白名单。"
+        },
+        "handler": "tools.status",
+        "inputSchema": "schemas/empty.input.json"
+      },
+      {
+        "id": "send",
+        "title": { "default": "Send QQ message", "zh-CN": "发 QQ 消息" },
+        "description": {
+          "default": "Push a text message to a QQ user or group (active push, no reply context needed).",
+          "zh-CN": "主动给某个 QQ 用户或群发一条文本（不依赖回复上下文）。"
+        },
+        "handler": "tools.send",
+        "inputSchema": "schemas/send.input.json"
+      }
+    ]
+  }
+}
