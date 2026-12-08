@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QQ 机器人</title>
 <script src="/__aicode/aicode.js"></script>
+<script src="qrcode.js"></script>
 <style>
   :root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --sub:#6c6c70;
           --line:#d8d8de; --accent:#0a84ff; --ok:#30a14e; --bad:#e5484d; --warn:#e08c00; }
@@ -62,6 +63,19 @@
   <div class="switch" style="margin-top:8px">
     <span>沙箱环境<small>沙箱 AppID 需开启，正式环境保持关闭</small></span>
     <input type="checkbox" id="sandbox" style="width:auto">
+  </div>
+</div>
+
+<div class="card">
+  <h2>扫码绑定</h2>
+  <div class="sub" style="margin-bottom:8px">不想手抄 AppID / AppSecret？生成绑定二维码，用手机 QQ 扫码确认即可自动填好。</div>
+  <div id="bindBox" style="display:none; text-align:center;">
+    <div id="bindQr" style="display:inline-block;margin:6px 0;"></div>
+    <div><a id="bindLink" href="#" target="_blank" rel="noopener" style="font-size:12px; color:var(--accent);">在浏览器打开绑定链接</a></div>
+    <div class="hint" id="bindHint">等待扫码确认…</div>
+  </div>
+  <div class="row">
+    <button id="bindStart" class="ghost">生成绑定二维码</button>
   </div>
 </div>
 
@@ -228,6 +242,56 @@
   $('disconnect').onclick = function () {
     invoke('ui.disconnect', {}).then(refresh).catch(function (e) { alert('断开失败：' + e.message); });
   };
+
+  var bindTimer = null;
+  function stopBind() { if (bindTimer) { clearInterval(bindTimer); bindTimer = null; } }
+
+  function renderQr(url) {
+    var box = $('bindQr');
+    box.innerHTML = '';
+    if (typeof qrcode === 'function') {
+      try {
+        var qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        box.innerHTML = qr.createImgTag(5, 4);
+        var img = box.querySelector('img');
+        if (img) { img.width = 168; img.height = 168; }
+      } catch (e) { box.textContent = '二维码生成失败，请用下方链接绑定'; }
+    } else {
+      box.textContent = '二维码组件未加载，请用下方链接绑定';
+    }
+  }
+
+  function pollBind() {
+    invoke('ui.bind.poll', {}).then(function (r) {
+      if (r.pending) return;
+      stopBind();
+      if (r.expired) { $('bindHint').textContent = '二维码已过期，请重新生成。'; return; }
+      if (r.ok) {
+        $('appId').value = r.appId || '';
+        $('bindHint').textContent = '绑定成功：' + r.appId;
+        refresh();
+        return;
+      }
+      $('bindHint').textContent = '绑定失败：' + (r.error || '未知错误');
+    }).catch(function (e) { stopBind(); $('bindHint').textContent = '轮询失败：' + e.message; });
+  }
+
+  function startBind() {
+    stopBind();
+    invoke('ui.bind.start', {}).then(function (r) {
+      if (!r.ok) { alert('生成绑定二维码失败：' + r.error); return; }
+      $('bindBox').style.display = 'block';
+      $('bindLink').href = r.url;
+      renderQr(r.url);
+      $('bindHint').textContent = '等待扫码确认…';
+      bindTimer = setInterval(pollBind, 2000);
+    }).catch(function (e) { alert('生成绑定二维码失败：' + e.message); });
+  }
+
+  $('bindStart').onclick = startBind;
+  window.addEventListener('beforeunload', stopBind);
 
   $('refresh').onclick = refresh;
   refresh();

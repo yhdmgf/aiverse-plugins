@@ -36,4 +36,23 @@ state.peers['c2c:u1'] = { sessionId: 's1' };
 store.writeState(state);
 assert.strictEqual(store.readState().peers['c2c:u1'].sessionId, 's1');
 
+// 扫码绑定：AES-256-GCM 加解密往返（iv + 密文 + tag 结构）
+const bind = require('../lib/bind');
+const crypto = require('crypto');
+const bindKey = bind.generateBindKey();
+const k = Buffer.from(bindKey, 'base64');
+const iv = crypto.randomBytes(12);
+const cipher = crypto.createCipheriv('aes-256-gcm', k, iv);
+const secret = 'app-secret-往返测试';
+const ct = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
+const tag = cipher.getAuthTag();
+const encryptSecret = Buffer.concat([iv, ct, tag]).toString('base64');
+assert.strictEqual(bind.decryptSecret(encryptSecret, bindKey), secret);
+
+// 图片扩展名推断
+const vision = require('../lib/vision');
+assert.strictEqual(vision.guessExt('image/png', 'a.png'), 'png');
+assert.strictEqual(vision.guessExt('image/jpeg', ''), 'jpg');
+assert.strictEqual(vision.guessExt('image/gif', 'x.gif'), 'gif');
+
 console.log('smoke ok');

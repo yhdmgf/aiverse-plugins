@@ -11,12 +11,16 @@ const rpc = require('../lib/rpc');
 const store = require('../lib/store');
 const bridge = require('../lib/bridge');
 const { QQBotClient } = require('../lib/qq');
+const vision = require('../lib/vision');
+const bind = require('../lib/bind');
 
 const SECRET_KEY = 'qq-bot.appSecret';
 
 let client = null;
 let connecting = null;
 let currentSecretHint = false;
+/** 进行中的扫码绑定任务（本地密钥不离开插件进程）。 */
+let bindSession = null;
 
 async function readSecret() {
   try {
@@ -162,6 +166,23 @@ async function currentModelLabel(peer) {
   }
 }
 
+/** 识图用模型：优先当前会话绑定的模型，否则取第一个可用模型。 */
+async function pickVisionModel(peer) {
+  const sessionId = bridge.currentSession(peer);
+  if (sessionId) {
+    try {
+      const res = await rpc.hostCall('host.chat.getSession', { sessionId });
+      const s = res && res.session;
+      if (s && s.providerId && s.model) return { providerId: s.providerId, model: s.model };
+    } catch (e) {
+      /* 落到默认模型 */
+    }
+  }
+  const items = await collectModels();
+  if (items.length) return { providerId: items[0].providerId, model: items[0].model };
+  throw new Error('没有可用的视觉模型，先在应用里配置供应商和模型');
+}
+
 /** QQ 内的控制命令，返回 true 表示已处理、不再进 agent。 */
 async function handleCommand(text, peer, messageId, instance) {
   const name = text.slice(1).split(/\s+/)[0].toLowerCase();
@@ -233,8 +254,59 @@ async function handleCommand(text, peer, messageId, instance) {
   return false;
 }
 
+/** 路线 A：收到图片走模型句柄识图，结果直接回 QQ，不进会话上下文。 */
+async function handleVision(event, instance, config) {
+  const { peer, text, messageId, images } = event;
+  store.log('收到图片 ' + images.length + ' 张：' + bridge.peerKey(peer));
+  let model;
+  try {
+    model = await pickVisionModel(peer);
+  } catch (e) {
+    await instance.reply(peer, messageId, String((e && e.message) || e));
+    return;
+  }
+  let localImages;
+  try {
+    localImages = await vision.downloadImages(images, messageId);
+  } catch (e) {
+    await instance.reply(peer, messageId, '图片下载失败：' + String((e && e.message) || e));
+    return;
+  }
+  let result;
+  try {
+    result = await vision.describeImages({
+      hostCall: rpc.hostCall,
+      providerId: model.providerId,
+      model: model.model,
+      text,
+      localImages,
+    });
+  } catch (e) {
+    await instance.reply(peer, messageId, '识图失败：' + String((e && e.message) || e));
+    return;
+  }
+  if (result.text) {
+    for (const chunk of bridge.splitReply(result.text, config.maxReplyChars)) {
+      try {
+        await instance.reply(peer, messageId, chunk);
+      } catch (e) {
+        store.log('识图回复下发失败：' + String((e && e.message) || e));
+      }
+    }
+  }
+  for (const img of (result.images || [])) {
+    if (!img || !img.base64) continue;
+    try {
+      const fileInfo = await instance.uploadMedia(peer, { fileType: 1, fileData: img.base64 });
+      await instance.replyImage(peer, messageId, fileInfo);
+    } catch (e) {
+      store.log('识图产出图片回发失败：' + String((e && e.message) || e));
+    }
+  }
+}
+
 async function onIncoming(event, instance, config) {
-  const { peer, text, messageId } = event;
+  const { peer, text, messageId, images } = event;
   if (!config.enabled) {
     store.log('插件已停用，忽略来自 ' + bridge.peerKey(peer) + ' 的消息');
     return;
@@ -252,6 +324,10 @@ async function onIncoming(event, instance, config) {
   if (command.startsWith('/')) {
     const handled = await handleCommand(command, peer, messageId, instance);
     if (handled) return;
+  }
+  if (images && images.length) {
+    await handleVision(event, instance, config);
+    return;
   }
   const picked = text.trim();
   if (/^\d{1,2}$/.test(picked)) {
@@ -451,6 +527,50 @@ const handlers = {
     } catch (error) {
       return { ok: false, error: String((error && error.message) || error) };
     }
+  },
+
+  'ui.bind.start': async () => {
+    try {
+      const task = await bind.createBindTask('aiverse');
+      bindSession = task;
+      return { ok: true, url: task.url, taskId: task.taskId };
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) };
+    }
+  },
+
+  'ui.bind.poll': async () => {
+    if (!bindSession) return { ok: false, error: '没有进行中的绑定任务' };
+    let result;
+    try {
+      result = await bind.pollBindResult(bindSession.taskId);
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) };
+    }
+    if (result.status === bind.BindStatus.PENDING || result.status === bind.BindStatus.NONE) {
+      return { pending: true };
+    }
+    if (result.status === bind.BindStatus.EXPIRED) {
+      bindSession = null;
+      return { expired: true };
+    }
+    if (result.status !== bind.BindStatus.COMPLETED) return { pending: true };
+    let appSecret;
+    try {
+      appSecret = bind.decryptSecret(result.encryptSecret, bindSession.key);
+    } catch (error) {
+      return { ok: false, error: '解密凭据失败：' + String((error && error.message) || error) };
+    }
+    if (!result.appId || !appSecret) return { ok: false, error: '绑定结果缺少凭据' };
+    await rpc.hostCall('host.secrets.set', { key: SECRET_KEY, value: appSecret });
+    store.writeConfig({ appId: result.appId });
+    currentSecretHint = true;
+    if (client) {
+      await client.stop();
+      client = null;
+    }
+    bindSession = null;
+    return { ok: true, appId: result.appId };
   },
 
   'tools.status': async () => statusPayload(),

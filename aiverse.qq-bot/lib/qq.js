@@ -373,10 +373,20 @@ class QQBotClient {
             };
       if (!peer.id) return;
       const text = String(data.content || '').trim();
-      if (!text) return;
+      const attachments = Array.isArray(data.attachments) ? data.attachments : [];
+      const images = attachments
+        .filter((item) => item && item.url && String(item.content_type || '').indexOf('image/') === 0)
+        .map((item) => ({
+          url: item.url,
+          fileName: item.filename || '',
+          mimeType: String(item.content_type || 'image/jpeg'),
+          width: item.width,
+          height: item.height,
+        }));
+      if (!text && !images.length) return;
       if (this.onMessage) {
         try {
-          this.onMessage({ peer, text, messageId: data.id, raw: data });
+          this.onMessage({ peer, text, images, messageId: data.id, raw: data });
         } catch (error) {
           log('处理消息出错：' + String((error && error.message) || error));
         }
@@ -403,6 +413,45 @@ class QQBotClient {
   /** 主动推送（不需要 msg_id）。 */
   async push(peer, content) {
     const body = { content, msg_type: 0 };
+    if (peer.kind === 'group') {
+      return this.api('POST', '/v2/groups/' + peer.id + '/messages', body);
+    }
+    return this.api('POST', '/v2/users/' + peer.id + '/messages', body);
+  }
+
+  /**
+   * 上传富媒体（图片），返回可用于消息 media 字段的 file_info。
+   * fileType: 1 图片；url 与 fileData(base64) 二选一。
+   */
+  async uploadMedia(peer, options) {
+    const fileType = Number(options.fileType || 1);
+    const body = { file_type: fileType };
+    if (options.url) body.url = options.url;
+    if (options.fileData) body.file_data = options.fileData;
+    const prefix = peer.kind === 'group'
+      ? '/v2/groups/' + peer.id + '/files'
+      : '/v2/users/' + peer.id + '/files';
+    const res = await this.api('POST', prefix, body);
+    const fileInfo = (res && (res.file_info || res.data && res.data.file_info)) || '';
+    if (!fileInfo) throw new Error('上传图片未返回 file_info：' + JSON.stringify(res).slice(0, 200));
+    return fileInfo;
+  }
+
+  /** 以富媒体消息回复一张已上传图片。 */
+  async replyImage(peer, messageId, fileInfo) {
+    const seqKey = String(messageId || '');
+    const seq = (this.msgSeq.get(seqKey) || 0) + 1;
+    this.msgSeq.set(seqKey, seq);
+    const body = { msg_type: 7, media: { file_info: fileInfo }, msg_id: messageId, msg_seq: seq };
+    if (peer.kind === 'group') {
+      return this.api('POST', '/v2/groups/' + peer.id + '/messages', body);
+    }
+    return this.api('POST', '/v2/users/' + peer.id + '/messages', body);
+  }
+
+  /** 主动推送一张已上传图片。 */
+  async pushImage(peer, fileInfo) {
+    const body = { msg_type: 7, media: { file_info: fileInfo } };
     if (peer.kind === 'group') {
       return this.api('POST', '/v2/groups/' + peer.id + '/messages', body);
     }
