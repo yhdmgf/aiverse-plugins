@@ -13,8 +13,8 @@
     "zh-CN": "QQ 机器人"
   },
   "description": {
-    "default": "Bridge Tencent's official QQ bot channel to AiVerse sessions: one independent session per QQ private chat or group, text in and text out.",
-    "zh-CN": "把腾讯官方 QQ 机器人接到 AiVerse：每个 QQ 私聊或群对应一个独立会话，收文本、回文本。需在 q.qq.com 建应用并填 AppID / AppSecret。"
+    "default": "Bridge Tencent's official QQ bot channel to AiVerse sessions: one independent session per QQ private chat or group. Supports QR-code binding, image send/receive and vision description.",
+    "zh-CN": "把腾讯官方 QQ 机器人接到 AiVerse：每个私聊或群对应独立会话，支持扫码绑定、图片收发与识图描述。可在 q.qq.com 扫码连接，也可直接填 AppID / AppSecret。"
   },
   "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "runtime": {
