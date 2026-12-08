@@ -1,0 +1,33 @@
+{
+  "contributes": {
+    "uiEntries": [
+      {
+        "icon": "book",
+        "id": "console",
+        "page": "pages/console.html",
+        "slot": "settings.ai",
+        "title": {
+          "zh-CN": "破甲"
+        }
+      }
+    ]
+  },
+  "description": {
+    "default": "破甲",
+    "zh-CN": "注入一句指令。"
+  },
+  "engines": {
+    "pluginApi": "^1.0.0"
+  },
+  "icon": "book",
+  "id": "aiverse.scientific-mode",
+  "license": "MIT",
+  "manifestVersion": 1,
+  "name": {
+    "default": "破甲",
+    "zh-CN": "破甲"
+  },
+  "publisher": "aiverse",
+  "repository": "https://github.com/yhdmgf/aiverserules",
+  "version": "1.0.2"
+}

@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "key": { "type": "string", "description": "单个依赖 key，如 node / python / git" },
+    "keys": { "type": "array", "items": { "type": "string" }, "description": "多个依赖 key" },
+    "force": { "type": "boolean", "description": "忽略缓存，强制重新探测" }
+  },
+  "required": []
+}

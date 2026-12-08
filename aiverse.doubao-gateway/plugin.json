@@ -1,0 +1,136 @@
+{
+  "contributes": {
+    "configPage": "pages/config.html",
+    "providers": [
+      {
+        "baseUrl": "http://127.0.0.1:6767/v1",
+        "description": {
+          "default": "Local gateway served by this plugin on 127.0.0.1:6767. Start it from the plugin config page.",
+          "zh-CN": "由本插件提供的本地网关，监听 127.0.0.1:6767。在插件配置页启动即可。"
+        },
+        "format": "openai",
+        "id": "aiverse-doubao-web-local",
+        "name": {
+          "default": "Doubao Web (Plugin)",
+          "zh-CN": "豆包网页（插件内置）"
+        }
+      }
+    ],
+    "tools": [
+      {
+        "description": {
+          "default": "Report gateway runtime state, listen port and credential health.",
+          "zh-CN": "查看网关运行状态、监听端口与登录态健康状况。"
+        },
+        "handler": "tools.status",
+        "id": "status",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "Gateway status",
+          "zh-CN": "网关状态"
+        }
+      },
+      {
+        "description": {
+          "default": "List models available through the current credential.",
+          "zh-CN": "列出当前凭据可用的模型。"
+        },
+        "handler": "tools.models",
+        "id": "models",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "List models",
+          "zh-CN": "模型清单"
+        }
+      },
+      {
+        "description": {
+          "default": "Start the local HTTP gateway on the configured port.",
+          "zh-CN": "在配置的端口上启动本地 HTTP 网关。"
+        },
+        "handler": "tools.start",
+        "id": "start",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "Start gateway",
+          "zh-CN": "启动网关"
+        }
+      },
+      {
+        "description": {
+          "default": "Stop the local HTTP gateway.",
+          "zh-CN": "停止本地 HTTP 网关。"
+        },
+        "handler": "tools.stop",
+        "id": "stop",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "Stop gateway",
+          "zh-CN": "停止网关"
+        }
+      },
+      {
+        "description": {
+          "default": "List saved Doubao login cookies (masked).",
+          "zh-CN": "列出已保存的豆包登录 Cookie（已打码）。"
+        },
+        "handler": "tools.accounts",
+        "id": "accounts",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "List credentials",
+          "zh-CN": "登录态列表"
+        }
+      },
+      {
+        "description": {
+          "default": "Import a Doubao login Cookie string (must contain sessionid). It is verified before saving.",
+          "zh-CN": "导入豆包登录 Cookie 整串（须含 sessionid），导入时自动校验登录态。"
+        },
+        "handler": "tools.import_account",
+        "id": "import_account",
+        "inputSchema": "schemas/import_account.input.json",
+        "title": {
+          "default": "Import login cookie",
+          "zh-CN": "导入登录 Cookie"
+        }
+      },
+      {
+        "description": {
+          "default": "Show remaining Doubao quota (total, package, gifted).",
+          "zh-CN": "查看豆包剩余额度（总额、套餐、赠送）。"
+        },
+        "handler": "tools.quota",
+        "id": "quota",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "Check quota",
+          "zh-CN": "查看额度"
+        }
+      }
+    ]
+  },
+  "description": {
+    "default": "Expose Doubao web (chat \u0026 work modes, third-party models, Seedream drawing) as a local OpenAI-compatible /v1 endpoint, with DeepSeek-style balance at /v1/user/balance.",
+    "zh-CN": "把豆包网页（对话/工作模式、第三方模型、Seedream 绘画）反代成本地 OpenAI 兼容 /v1 接口，/v1/user/balance 返回 DeepSeek 同款余额。"
+  },
+  "engines": {
+    "pluginApi": "^1.0.0"
+  },
+  "icon": "zap",
+  "id": "aiverse.doubao-gateway",
+  "license": "MIT",
+  "manifestVersion": 1,
+  "name": {
+    "default": "Doubao Web Gateway",
+    "zh-CN": "豆包网页网关"
+  },
+  "publisher": "aiverse",
+  "repository": "https://github.com/yhdmgf/aiverserules",
+  "runtime": {
+    "entry": "dist/main.js",
+    "resident": true,
+    "type": "javascript"
+  },
+  "version": "1.1.1"
+}

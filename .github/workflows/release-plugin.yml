@@ -1,0 +1,84 @@
+name: Release plugin
+
+# 发一次版本：改插件目录里 plugin.json 的 version → 打 tag 推上来，
+# tag 形如 aiverse.gateway/1.0.4（目录名或插件 id / 版本），第三段必须和 plugin.json 一致。
+# 手动触发只打包 + 上传 artifact，不发 Release（发版只认 tag）。
+
+on:
+  push:
+    tags:
+      - '*/*'
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: '插件目录名或插件 id（如 aiverse.gateway）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Resolve plugin
+        id: plugin
+        env:
+          INPUT_PLUGIN: ${{ inputs.plugin }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            ref="${GITHUB_REF_NAME}"
+            requested="${ref%/*}"
+            tag_version="${ref##*/}"
+          else
+            requested="$INPUT_PLUGIN"
+            tag_version=""
+          fi
+
+          if [[ -f "$requested/plugin.json" ]]; then
+            dir="$requested"
+          else
+            dir=""
+            for candidate in */plugin.json; do
+              candidate_dir="$(dirname "$candidate")"
+              candidate_id=$(python3 -c "import json;print(json.load(open('$candidate'))['id'])")
+              if [[ "$candidate_id" == "$requested" ]]; then dir="$candidate_dir"; break; fi
+            done
+          fi
+          [[ -n "$dir" && -f "$dir/plugin.json" ]]
+
+          plugin_id=$(python3 -c "import json;print(json.load(open('$dir/plugin.json'))['id'])")
+          version=$(python3 -c "import json;print(json.load(open('$dir/plugin.json'))['version'])")
+          if [[ -n "$tag_version" && "$tag_version" != "$version" ]]; then
+            echo "tag 版本 ($tag_version) 与 plugin.json ($version) 不一致"; exit 1
+          fi
+          { echo "dir=$dir"; echo "id=$plugin_id"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
+
+      - name: Package plugin
+        run: python3 scripts/package_plugin.py "${{ steps.plugin.outputs.dir }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.plugin.outputs.id }}_${{ steps.plugin.outputs.version }}
+          path: .artifacts/${{ steps.plugin.outputs.id }}_${{ steps.plugin.outputs.version }}.zip
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ steps.plugin.outputs.id }} ${{ steps.plugin.outputs.version }}
+          body: |
+            ${{ steps.plugin.outputs.id }} ${{ steps.plugin.outputs.version }}
+          files: .artifacts/${{ steps.plugin.outputs.id }}_${{ steps.plugin.outputs.version }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

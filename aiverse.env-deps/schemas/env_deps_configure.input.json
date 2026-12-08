@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "ttlSeconds": { "type": "number", "description": "探测结果缓存秒数，0 表示不缓存，默认 60" },
+    "installedOnly": { "type": "boolean", "description": "默认是否只显示已安装的依赖" }
+  },
+  "required": []
+}

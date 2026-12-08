@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "cookie": {
+      "type": "string",
+      "description": "豆包网页登录后的整串 Cookie（须含 sessionid），也可以只填 sessionid 的值。"
+    },
+    "label": {
+      "type": "string",
+      "description": "可选：账号显示名，留空则使用豆包昵称。"
+    }
+  },
+  "required": [
+    "cookie"
+  ]
+}

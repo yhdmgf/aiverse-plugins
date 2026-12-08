@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>豆包网页网关</title>
+<script src="/__aicode/aicode.js"></script>
+<style>
+  :root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --sub:#6c6c70;
+          --line:#d8d8de; --accent:#0a84ff; --ok:#30a14e; --bad:#e5484d; --warn:#e08c00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#000; --card:#1c1c1e; --text:#f2f2f7; --sub:#98989d; --line:#38383a; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; padding:14px 14px 40px; background:var(--bg); color:var(--text);
+         font:14px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  h1 { font-size:19px; margin:0 0 2px; }
+  h2 { font-size:14px; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+  .sub { color:var(--sub); font-size:12.5px; }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin-top:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { flex:1 1 auto; }
+  label { display:block; font-size:12.5px; font-weight:600; margin:10px 0 5px; color:var(--sub); }
+  label:first-child { margin-top:0; }
+  input, select, textarea {
+    width:100%; padding:9px 11px; font-size:14px; font-family:inherit;
+    border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text);
+  }
+  textarea { min-height:64px; resize:vertical; font-family:ui-monospace,Menlo,monospace; font-size:11.5px; }
+  button {
+    padding:9px 14px; font-size:13.5px; font-family:inherit; font-weight:600;
+    border:none; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer;
+  }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button.danger { background:transparent; color:var(--bad); border:1px solid var(--bad); }
+  button.stop { background:var(--bad); color:#fff; }
+  button.sm { padding:6px 10px; font-size:12px; border-radius:8px; }
+  button:disabled { opacity:.45; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:99px; font-size:11px; font-weight:600; }
+  .pill.ok { background:rgba(48,161,78,.15); color:var(--ok); }
+  .pill.bad { background:rgba(229,72,77,.15); color:var(--bad); }
+  .pill.warn { background:rgba(224,140,0,.15); color:var(--warn); }
+  .pill.off { background:rgba(120,120,128,.18); color:var(--sub); }
+  .acct { border:1px solid var(--line); border-radius:12px; padding:11px; margin-bottom:9px; }
+  .acct:last-child { margin-bottom:0; }
+  .acct-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .acct-name { font-weight:600; font-size:13.5px; }
+  .acct-meta { color:var(--sub); font-size:11.5px; margin-top:3px; line-height:1.5; word-break:break-all; }
+  .acct-acts { display:flex; gap:6px; margin-top:9px; flex-wrap:wrap; }
+  pre { margin:9px 0 0; padding:9px; border-radius:9px; font-size:11.5px;
+        background:rgba(120,120,128,.12); white-space:pre-wrap; word-break:break-all;
+        max-height:220px; overflow:auto; line-height:1.7; }
+  .empty { color:var(--sub); font-size:12.5px; text-align:center; padding:14px 0; }
+  .kv { display:flex; justify-content:space-between; font-size:12.5px; padding:4px 0; }
+  .kv span:first-child { color:var(--sub); }
+  .hint { color:var(--sub); font-size:11.5px; margin-top:6px; }
+  ul.tips { margin:6px 0 0; padding-left:17px; color:var(--sub); font-size:12px; }
+  ul.tips li { margin:2px 0; }
+</style>
+</head>
+<body>
+
+<h1>豆包网页网关</h1>
+<div class="sub">把豆包网页（对话 / 工作模式）反代成本地 OpenAI 兼容接口，用应用内登录保存的 Cookie。</div>
+
+<div class="card">
+  <h2>网关状态 <span id="gwPill" class="pill off">未启动</span></h2>
+  <div class="kv"><span>监听地址</span><span id="gwAddr">—</span></div>
+  <div class="kv"><span>Base URL</span><span id="gwBase" style="text-align:right">—</span></div>
+  <div class="kv"><span>可用凭据</span><span id="gwAccts">—</span></div>
+  <div class="row" style="margin-top:11px">
+    <button id="btnToggle">启动</button>
+    <button id="btnCopy" class="ghost">复制 Base URL</button>
+  </div>
+  <div class="kv"><span>豆包剩余额度</span><span id="gwQuota">—</span></div>
+  <div class="row" style="margin-top:11px">
+    <button id="btnToggle">启动</button>
+    <button id="btnCopy" class="ghost">复制 Base URL</button>
+    <button id="btnQuota" class="ghost">查看额度</button>
+  </div>
+  <pre id="gwOut" hidden></pre>
+  <pre id="quotaOut" hidden></pre>
+</div>
+
+<div class="card">
+  <h2>导入凭据</h2>
+  <label for="tokenText">粘贴豆包登录 Cookie（整串，或只填 sessionid）</label>
+  <textarea id="tokenText" style="min-height:72px" placeholder="例如 sessionid=xxxx; ttwid=yyyy; …（至少要有 sessionid）" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:11px">
+    <button id="btnAdd">导入</button>
+    <button id="btnAddClear" class="ghost">清空</button>
+  </div>
+  <div class="hint">提示：豆包的登录态就是 Cookie，关键是 <code>sessionid</code>。点下方「打开登录页」登录后点右上角「保存」会自动填入；导入时会先向豆包校验是否有效。</div>
+  <div class="row" style="margin-top:11px">
+    <button id="btnLogin">打开登录页（应用内登录）</button>
+  </div>
+  <div class="hint">登录后点右上角「保存」，Cookie 会自动填入上方输入框，再点「导入」即可。</div>
+  <pre id="loginOut" hidden></pre>
+  <pre id="addOut" hidden></pre>
+</div>
+
+<div class="card">
+  <h2>凭据管理 <span id="accCount" class="pill off">0</span></h2>
+  <div id="accList"><div class="empty">加载中…</div></div>
+  <pre id="accOut" hidden></pre>
+</div>
+
+<div class="card">
+  <h2>设置</h2>
+  <div class="row">
+    <div style="flex:1 1 120px">
+      <label for="cfgHost">绑定地址</label>
+      <input id="cfgHost" placeholder="0.0.0.0">
+    </div>
+    <div style="flex:1 1 120px">
+      <label for="cfgPort">网关端口</label>
+      <input id="cfgPort" type="number" min="1024" max="65535">
+    </div>
+    <div style="flex:1 1 160px">
+      <label for="cfgModel">默认模型</label>
+      <select id="cfgModel"><option value="auto">加载中…</option></select>
+    </div>
+  </div>
+  <label for="cfgKey">API Key（留空表示网关不做鉴权）</label>
+  <input id="cfgKey" placeholder="客户端接入时填这个" autocomplete="off">
+  <div class="row" style="margin-top:12px">
+    <button id="btnSave">保存设置</button>
+  </div>
+  <pre id="cfgOut" hidden></pre>
+</div>
+
+<div class="card">
+  <h2>使用说明</h2>
+  <ul class="tips">
+    <li>点「启动」后，把 Base URL 填进任一 OpenAI 兼容客户端（如 Muse、Chatbox、NextChat）。</li>
+    <li>模型：对话模式豆包 <code>doubao-chat</code>（快速）/ <code>doubao-chat-expert</code>（专家）；工作模式 <code>doubao-work</code>（自动）、<code>doubao-2.1-lite</code>、<code>doubao-2.1-pro</code>、<code>deepseek-v4.1-flash</code>、<code>deepseek-v4-pro</code>、<code>glm-5.4</code>、<code>glm-5.3</code>、<code>glm-5.3-flash</code>、<code>kimi-k3.1-pro</code>、<code>kimi-k3.1-pro-fast</code>、<code>kimi-k3</code>、<code>qwen-4-max</code>、<code>qwen-3.8-max</code>、<code>qwen-3.8-flash</code>、<code>mimo-v2.6-pro</code>、<code>mimo-v2.6-flash</code>。</li>
+    <li>绘画：模型选 <code>doubao-draw</code>（或 <code>seedream</code>），回复里带图片 Markdown；也支持 <code>POST /v1/images/generations</code>。</li>
+    <li>会话规则：切换模型或模式 = 豆包侧新开对话；不切则同一对话续聊，上下文由豆包保留。</li>
+    <li>额度：接口 <code>GET /v1/user/balance</code> 返回 DeepSeek 同款格式（<code>balance_infos[0].total_balance</code>），在 AiVerse 提供商编辑页打开「余额显示」即可；本页「查看额度」可看套餐明细。</li>
+    <li>网关端口在下方「设置」里改，客户端填 Base URL 即可。</li>
+    <li>凭据是豆包网页的登录 Cookie，失效后在「凭据管理」点「探测」会提示，重新导入即可。</li>
+  </ul>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function show(el, text, kind) {
+  const node = typeof el === 'string' ? $(el) : el;
+  if (!node) {
+    try { if (typeof aicode !== 'undefined' && aicode.toast) aicode.toast(String(text)); } catch {}
+    return;
+  }
+  node.hidden = false;
+  const safe = escapeHtml(text).replace(/\n/g, '<br>');
+  node.innerHTML = kind ? '<span style="color:var(--' + kind + ')">' + safe + '</span>' : safe;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+async function api(handler, args) {
+  if (typeof aicode === 'undefined' || typeof aicode.invoke !== 'function') {
+    throw new Error('页面桥不可用（aicode.invoke 缺失）');
+  }
+  const r = await aicode.invoke(handler, args || {});
+  return r || {};
+}
+
+// 通用桥接调用：新版 SDK 有 aicode.call 就用它；旧版 SDK 没有导出 call，走原始协议
+// （__aiverseBridge.postMessage + __aiverseResolve 回包 { ok, data } / { ok:false, error }）。
+var _pending = {};
+var _nextId = 1;
+var _origResolve = window.__aiverseResolve;
+window.__aiverseResolve = function (id, payload) {
+  var entry = _pending[id];
+  if (!entry) { if (typeof _origResolve === 'function') return _origResolve(id, payload); return; }
+  delete _pending[id];
+  var data;
+  try { data = payload ? JSON.parse(payload) : null; } catch (e) { entry.reject(new Error('invalid bridge response')); return; }
+  if (data && data.ok) { entry.resolve(data.data === undefined ? null : data.data); return; }
+  var err = (data && data.error) || {};
+  var e = new Error(err.message || 'aicode error'); e.code = err.code || 'INTERNAL'; entry.reject(e);
+};
+function bridgeCall(method, params) {
+  if (window.aicode && typeof aicode.call === 'function') return aicode.call(method, params || {});
+  return new Promise(function (resolve, reject) {
+    var bridge = window.__aiverseBridge;
+    if (!bridge) { reject(new Error('aicode bridge unavailable')); return; }
+    var id = 'cfg-' + (_nextId++);
+    _pending[id] = { resolve: resolve, reject: reject };
+    try { bridge.postMessage(JSON.stringify({ id: id, method: method, params: params || {} })); }
+    catch (e) { delete _pending[id]; reject(e); }
+  });
+}
+function secretsSet(key, value) {
+  if (window.aicode && aicode.secrets && typeof aicode.secrets.set === 'function') return aicode.secrets.set(key, value);
+  return bridgeCall('secrets.set', { key: String(key), value: String(value) });
+}
+
+let gatewayRunning = false;
+
+function syncToggleButton() {
+  const btn = $('btnToggle');
+  if (!btn) return;
+  btn.textContent = gatewayRunning ? '停止' : '启动';
+  btn.className = gatewayRunning ? 'stop' : '';
+}
+
+async function refreshStatus() {
+  try {
+    const r = await api('ui.status');
+    const st = r.status || {};
+    const cfg = r.config || {};
+    gatewayRunning = Boolean(st.running);
+    $('gwPill').className = 'pill ' + (st.running ? 'ok' : 'off');
+    $('gwPill').textContent = st.running ? '运行中' : '未启动';
+    syncToggleButton();
+    $('gwAddr').textContent = st.running ? (cfg.host || '0.0.0.0') + ':' + st.port : '—';
+    const addrs = st.addresses || [];
+    if (st.running && addrs.length) {
+      $('gwBase').innerHTML = addrs.map((ip) => 'http://' + ip + ':' + st.port + '/v1').join('<br>');
+    } else {
+      $('gwBase').textContent = '—';
+    }
+    $('cfgHost').value = cfg.host || '0.0.0.0';
+    $('gwAccts').textContent = (st.available || 0) + ' / ' + (st.accounts || 0);
+    $('cfgPort').value = cfg.port || 6767;
+    if (modelList.length) {
+      fillModelSelect(cfg.defaultModel);
+    } else if (!$('cfgModel').dataset.cur) {
+      $('cfgModel').dataset.cur = cfg.defaultModel || 'auto';
+    }
+    $('cfgKey').value = cfg.apiKey || '';
+    if (st.running && st.available) refreshQuota(false);
+  } catch (e) {
+    $('gwPill').className = 'pill bad';
+    $('gwPill').textContent = '插件未响应';
+    gatewayRunning = false;
+    syncToggleButton();
+    show('gwOut', String(e.message || e) + '\n（插件进程可能未启动，稍等重试）', 'bad');
+  }
+}
+
+var modelList = [];
+function fillModelSelect(current) {
+  const sel = $('cfgModel');
+  const cur = String(current || sel.dataset.cur || 'auto');
+  sel.innerHTML = modelList.map((m) => '<option value="' + escapeHtml(m.id) + '">' + escapeHtml(m.name) + (m.rate ? '（' + escapeHtml(m.rate) + '）' : '') + '</option>').join('');
+  sel.value = modelList.some((m) => m.id === cur) ? cur : 'doubao-work';
+  delete sel.dataset.cur;
+}
+async function loadModels() {
+  try {
+    const r = await api('ui.models');
+    modelList = r.models || [];
+    if (modelList.length) fillModelSelect($('cfgModel').dataset.cur || $('cfgModel').value);
+  } catch (_) {}
+}
+
+async function refreshQuota(verbose) {
+  if (verbose) show('quotaOut', '查询中…');
+  try {
+    const r = await api('ui.quota');
+    if (r.ok === false) { if (verbose) show('quotaOut', '查询失败：' + (r.error || '未知错误'), 'bad'); return; }
+    $('gwQuota').textContent = String(r.totalRemaining);
+    if (!verbose) return;
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const lines = ['剩余总额：' + fmt(r.totalRemaining)];
+    (r.groups || []).forEach((g) => {
+      lines.push('【' + g.title + '】剩余 ' + fmt(g.remaining));
+      (g.items || []).forEach((it) => {
+        const end = it.endTime ? '，到期 ' + new Date(it.endTime).toLocaleDateString('zh-CN') : '';
+        lines.push('  · ' + it.name + '：已用 ' + it.used + ' / ' + it.total + '（' + it.percent + '%）' + end);
+      });
+    });
+    show('quotaOut', lines.join('\n'), 'ok');
+  } catch (e) {
+    if (verbose) show('quotaOut', '查询失败：' + String(e.message || e), 'bad');
+  }
+}
+
+async function refreshAccounts() {
+  try {
+    const r = await api('ui.status');
+    const list = r.accounts || [];
+    $('accCount').textContent = String(list.length);
+    $('accCount').className = 'pill ' + (list.length ? 'ok' : 'off');
+    if (!list.length) {
+      $('accList').innerHTML = '<div class="empty">还没有凭据，先在上面导入一个</div>';
+      return;
+    }
+    $('accList').innerHTML = list.map(renderAccount).join('');
+    list.forEach((a) => {
+      const q = (sel) => document.querySelector(sel + '[data-id="' + a.id + '"]');
+      const probe = q('[data-act="probe"]');
+      const toggle = q('[data-act="toggle"]');
+      const del = q('[data-act="remove"]');
+      if (probe) probe.onclick = () => act('ui.accounts.probe', { id: a.id }, 'accOut', '探测');
+      if (toggle) toggle.onclick = () => act('ui.accounts.update', { id: a.id, patch: { enabled: !a.enabled } }, 'accOut', a.enabled ? '停用' : '启用');
+      if (del) del.onclick = () => { if (confirm('删除凭据「' + a.label + '」？')) act('ui.accounts.remove', { id: a.id }, 'accOut', '删除'); };
+    });
+  } catch (e) {
+    $('accList').innerHTML = '<div class="empty">读取失败：' + escapeHtml(String(e.message || e)) + '</div>';
+  }
+}
+
+function renderAccount(a) {
+  const pills = [];
+  if (!a.enabled) pills.push('<span class="pill off">已停用</span>');
+  if (a.expired) pills.push('<span class="pill bad">已过期</span>');
+  const meta = [];
+  meta.push('sessionid ' + escapeHtml(a.tokenPreview || '—'));
+  if (a.lastError) meta.push('最近错误：' + escapeHtml(String(a.lastError).slice(0, 90)));
+  return '<div class="acct">'
+    + '<div class="acct-head"><span class="acct-name">' + escapeHtml(a.label) + '</span>'
+    + '<span>' + pills.join(' ') + '</span></div>'
+    + '<div class="acct-meta">' + meta.join(' · ') + '</div>'
+    + '<div class="acct-acts">'
+    + '<button class="sm ghost" data-act="probe" data-id="' + a.id + '">探测</button>'
+    + '<button class="sm ghost" data-act="toggle" data-id="' + a.id + '">' + (a.enabled ? '停用' : '启用') + '</button>'
+    + '<button class="sm danger" data-act="remove" data-id="' + a.id + '">删除</button>'
+    + '</div></div>';
+}
+
+async function act(handler, payload, outId, label) {
+  show(outId, label + '中…');
+  try {
+    const r = await api(handler, payload);
+    if (r.ok === false) show(outId, label + '失败：' + (r.error || '未知错误'), 'bad');
+    else show(outId, label + '成功', 'ok');
+    refreshStatus();
+    refreshAccounts();
+  } catch (e) {
+    show(outId, label + '失败：' + String(e.message || e), 'bad');
+  }
+}
+
+$('btnToggle').onclick = async () => {
+  const btn = $('btnToggle');
+  if (btn) btn.disabled = true;
+  const wasRunning = gatewayRunning;
+  show('gwOut', wasRunning ? '停止中…' : '启动中…');
+  try {
+    if (wasRunning) {
+      await api('ui.gateway.stop');
+      show('gwOut', '已停止', 'ok');
+    } else {
+      const r = await api('ui.gateway.start');
+      if (r.ok === false) show('gwOut', '启动失败：' + (r.error || '未知错误'), 'bad');
+      else show('gwOut', '已启动，端口 ' + r.port, 'ok');
+    }
+  } catch (e) {
+    show('gwOut', '操作失败：' + String(e.message || e), 'bad');
+  }
+  refreshStatus();
+  if (btn) btn.disabled = false;
+};
+
+$('btnQuota').onclick = () => refreshQuota(true);
+
+$('btnCopy').onclick = async () => {
+  const text = ($('gwBase').textContent || '').split('\n')[0];
+  if (!text) return;
+  try {
+    if (typeof aicode !== 'undefined' && aicode.clipboard && aicode.clipboard.write) await aicode.clipboard.write(text);
+    show('gwOut', '已复制：' + text, 'ok');
+  } catch (e) {
+    show('gwOut', '复制失败：' + String(e.message || e), 'bad');
+  }
+};
+
+$('btnAdd').onclick = async () => {
+  const token = $('tokenText').value.trim();
+  if (!token) { show('addOut', '请先粘贴 Cookie 或 sessionid', 'bad'); return; }
+  show('addOut', '导入中…');
+  try {
+    const r = await api('ui.accounts.add', { cookie: token });
+    if (r.ok === false) show('addOut', '导入失败：' + (r.error || '未知错误'), 'bad');
+    else { show('addOut', '导入成功：' + r.account.label + '（登录态已校验）', 'ok'); $('tokenText').value = ''; }
+    refreshAccounts();
+  } catch (e) {
+    show('addOut', '导入失败：' + String(e.message || e), 'bad');
+  }
+};
+
+$('btnAddClear').onclick = () => { $('tokenText').value = ''; };
+
+$('btnSave').onclick = async () => {
+  const port = Number($('cfgPort').value);
+  if (!(port >= 1024 && port <= 65535)) { show('cfgOut', '端口需在 1024–65535 之间', 'bad'); return; }
+  const wasRunning = gatewayRunning;
+  try {
+    if (wasRunning) await api('ui.gateway.stop', {});
+    const r = await api('ui.config.save', {
+      port,
+      host: $('cfgHost').value.trim() || '0.0.0.0',
+      apiKey: $('cfgKey').value,
+      defaultModel: $('cfgModel').value || 'doubao-work',
+    });
+    if (!(r && r.ok)) throw new Error((r && r.error) || '保存失败');
+    if (wasRunning) { await api('ui.gateway.start', {}); show('cfgOut', '已保存，网关已按新端口 ' + port + ' 重启', 'ok'); }
+    else show('cfgOut', '已保存，端口 ' + port + '（网关未运行，启动后生效）', 'ok');
+    refreshStatus();
+  } catch (e) {
+    show('cfgOut', '保存失败：' + (e.message || String(e)), 'bad');
+    if (wasRunning) { try { await api('ui.gateway.start', {}); } catch (_) {} }
+  }
+};
+
+$('btnLogin').onclick = async () => {
+  show('loginOut', '已请求打开登录页，请在应用内完成登录后点右上角「保存」…');
+  try {
+    const result = await bridgeCall('webview.login', { loginUrl: 'https://www.doubao.com/', targetDomain: 'doubao.com' });
+    const cookies = (result && result.cookies) || {};
+    const names = Object.keys(cookies);
+    if (!names.length) throw new Error('未读取到 Cookie');
+    const cookieHeader = names.map((k) => k + '=' + cookies[k]).join('; ');
+    $('tokenText').value = cookieHeader;
+    if (!/(^|;\s*)sessionid=/.test(cookieHeader)) {
+      show('loginOut', '已读取 Cookie，但里面没有 sessionid：请先在登录页完成登录再点「保存」。', 'bad');
+      return;
+    }
+    show('loginOut', '已读取 Cookie 并填入上方输入框，点「导入」完成。', 'ok');
+  } catch (e) {
+    show('loginOut', '登录失败：[' + (e.code || 'ERROR') + '] ' + (e.message || String(e)), 'bad');
+  }
+};
+
+refreshStatus();
+refreshAccounts();
+loadModels();
+</script>
+</body>
+</html>

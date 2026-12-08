@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>环境依赖查看器</title>
+<link rel="stylesheet" href="/__aicode/theme.css">
+<link rel="stylesheet" href="/__aicode/ui.css">
+<script src="/__aicode/vue.global.prod.js"></script>
+<script src="/__aicode/aicode-ui-vue.js"></script>
+<script src="/__aicode/aicode.js"></script>
+<style>
+  :root {
+    --line: rgba(255,255,255,.22);
+    --dim: rgba(255,255,255,.66);
+    --accent: #7ab8ff;
+    --warn: #ff8a80;
+    --ok: #7ddba0;
+    --fg: #fff;
+    --bg: #12161f;
+    --surface: rgba(255,255,255,.05);
+    color-scheme: dark;
+  }
+  html, body { background: var(--bg); color: var(--fg); }
+  body { margin:0; padding:14px; font-family:-apple-system,"Noto Sans CJK SC",system-ui,sans-serif; font-size:14px; line-height:1.5; -webkit-text-fill-color:var(--fg); }
+  .card { border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; background:var(--surface); }
+  h3 { margin:0 0 12px; font-size:15px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  button {
+    padding:9px 14px; border-radius:9px; border:1px solid var(--line);
+    background:rgba(255,255,255,.08); color:var(--fg); -webkit-text-fill-color:var(--fg);
+    font-family:inherit; font-size:13px; font-weight:600; flex:none;
+  }
+  button:active { background:rgba(255,255,255,.2); }
+  button.primary { border-color:var(--accent); color:var(--accent); -webkit-text-fill-color:var(--accent); }
+  button:disabled { opacity:.45; }
+  input[type=text] { flex:1; min-width:0; padding:9px 12px; border-radius:9px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--fg); -webkit-text-fill-color:var(--fg); font-family:inherit; font-size:13px; }
+  .chip { display:inline-block; margin:0 6px 6px 0; padding:5px 12px; border-radius:999px; font-size:12px; border:1px solid var(--line); cursor:pointer; }
+  .chip.active { background:rgba(122,184,255,.2); border-color:var(--accent); color:var(--accent); -webkit-text-fill-color:var(--accent); }
+  /* 常驻开关 */
+  .switch-row { display:flex; align-items:center; justify-content:space-between; margin-top:10px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.03); }
+  .switch-row .label { font-size:13px; }
+  .switch { width:46px; height:27px; border-radius:999px; background:rgba(255,255,255,.16); border:1px solid var(--line); position:relative; cursor:pointer; transition:background .22s, border-color .22s; flex:none; }
+  .switch.on { background:var(--accent); border-color:var(--accent); }
+  .switch .knob { width:21px; height:21px; border-radius:50%; background:#fff; position:absolute; top:2px; left:2px; box-shadow:0 1px 3px rgba(0,0,0,.4); transition:left .22s; }
+  .switch.on .knob { left:21px; }
+  .stat { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .stat .box { flex:1; min-width:70px; text-align:center; padding:8px; border-radius:9px; background:rgba(255,255,255,.04); }
+  .stat .box .n { font-size:20px; font-weight:700; }
+  .stat .box .l { font-size:11px; color:var(--dim); -webkit-text-fill-color:var(--dim); }
+  .dep { padding:9px 0; border-bottom:1px solid var(--line); }
+  .dep:last-child { border-bottom:none; }
+  .dep-main { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .dep .name { font-weight:600; display:flex; align-items:center; gap:8px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .dot { width:8px; height:8px; border-radius:50%; flex:none; }
+  .dot.ok { background:var(--ok); }
+  .dot.no { background:var(--warn); }
+  .dep .ver { flex:0 1 auto; min-width:0; max-width:60%; text-align:right; font-size:12px; color:var(--accent); -webkit-text-fill-color:var(--accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .dep .miss { flex:none; font-size:12px; color:var(--warn); -webkit-text-fill-color:var(--warn); }
+  .dep .path { margin-top:3px; font-size:11px; color:var(--dim); -webkit-text-fill-color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .group-label { margin:16px 0 4px; font-size:13px; font-weight:700; color:var(--dim); -webkit-text-fill-color:var(--dim); }
+  .group-label:first-child { margin-top:4px; }
+  .msg { margin-top:10px; font-size:12px; color:var(--dim); -webkit-text-fill-color:var(--dim); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="card">
+    <h3>环境依赖查看器</h3>
+    <div class="row">
+      <input type="text" v-model="query" placeholder="搜索名称 / 版本…">
+      <button :disabled="busy" @click="refresh">刷新</button>
+    </div>
+    <div style="margin-top:10px;">
+      <span class="chip" :class="{active: activeGroup===''}" @click="activeGroup=''">全部</span>
+      <span class="chip" v-for="g in allGroups" :key="g.group" :class="{active: activeGroup===g.group}" @click="activeGroup=g.group">{{ g.label }}</span>
+    </div>
+    <div class="switch-row">
+      <span class="label">只看已安装</span>
+      <div class="switch" :class="{on: installedOnly}" @click="installedOnly=!installedOnly"><div class="knob"></div></div>
+    </div>
+    <div class="stat" v-if="summary">
+      <div class="box"><div class="n">{{ summary.installed }}</div><div class="l">已安装</div></div>
+      <div class="box"><div class="n">{{ summary.missing }}</div><div class="l">缺失</div></div>
+      <div class="box"><div class="n">{{ summary.total }}</div><div class="l">总计</div></div>
+    </div>
+    <div class="msg" v-if="msg">{{ msg }}</div>
+  </div>
+
+  <div class="card" v-for="g in shownGroups" :key="g.group">
+    <div class="group-label">{{ g.label }} · {{ g.installedCount }}/{{ g.total }}</div>
+    <div class="dep" v-for="d in g.items" :key="d.key">
+      <div class="dep-main">
+        <div class="name"><span class="dot" :class="d.installed?'ok':'no'"></span>{{ d.name }}</div>
+        <div v-if="d.installed" class="ver" :title="d.version">{{ d.version || '已安装' }}</div>
+        <div v-else class="miss">未安装</div>
+      </div>
+      <div v-if="d.installed && d.path" class="path" :title="d.path">{{ d.path }}</div>
+    </div>
+  </div>
+
+  <div class="card" v-if="!shownGroups.length && !busy">
+    <div class="msg">没有匹配的依赖。</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var { createApp } = Vue;
+  function bridge() { return (typeof window !== 'undefined' && window.aicode) ? window.aicode : null; }
+  function invoke(h, a) {
+    var b = bridge();
+    if (!b) return Promise.reject(new Error('页面桥未加载'));
+    return b.invoke(h, a || {});
+  }
+  function errText(e) { return (e && e.code ? '[' + e.code + '] ' : '') + ((e && e.message) || String(e)); }
+
+  createApp({
+    data: function () {
+      return {
+        busy: false, msg: '', query: '', activeGroup: '', installedOnly: false,
+        allGroups: [], summary: null, meta: null
+      };
+    },
+    computed: {
+      // 开关/分类/搜索全部本地过滤，不走后端
+      shownGroups: function () {
+        var self = this;
+        var q = String(this.query || '').trim().toLowerCase();
+        return this.allGroups.map(function (g) {
+          if (self.activeGroup && g.group !== self.activeGroup) return null;
+          var items = g.items.filter(function (x) {
+            if (self.installedOnly && !x.installed) return false;
+            if (q && (x.name + ' ' + x.key + ' ' + (x.version || '') + ' ' + x.cmd).toLowerCase().indexOf(q) < 0) return false;
+            return true;
+          });
+          if (!items.length) return null;
+          return {
+            group: g.group,
+            label: g.label,
+            items: items,
+            installedCount: g.items.filter(function (x) { return x.installed; }).length,
+            total: g.items.length
+          };
+        }).filter(Boolean);
+      }
+    },
+    mounted: function () { this.load(); },
+    methods: {
+      load: function () {
+        var self = this; this.busy = true;
+        // 一次性拿全量（installedOnly:false），之后切换只在本地过滤
+        return invoke('ui.status', { installedOnly: false }).then(function (r) {
+          self.allGroups = (r && r.groups) || [];
+          self.summary = (r && r.summary) || null;
+          self.meta = (r && r.meta) || null;
+          self.msg = self.meta ? ('探测于 ' + fmtTime(self.meta.probedAt) + ' · 耗时 ' + self.meta.durationMs + 'ms') : '';
+        }).catch(function (e) { self.msg = '读取失败：' + errText(e); })
+          .then(function () { self.busy = false; });
+      },
+      refresh: function () {
+        var self = this; this.busy = true; this.msg = '重新探测中…';
+        return invoke('ui.refresh').then(function () {
+          return self.load();
+        }).catch(function (e) { self.msg = '刷新失败：' + errText(e); })
+          .then(function () { self.busy = false; });
+      }
+    }
+  }).use(AicodeUI).mount('#app');
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2) + ':' + ('0'+d.getSeconds()).slice(-2);
+  }
+})();
+</script>
+</body>
+</html>
