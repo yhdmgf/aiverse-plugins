@@ -32,7 +32,14 @@ async function buildClient() {
   const appSecret = await readSecret();
   const instance = new QQBotClient(Object.assign({}, config, { appSecret }));
   instance.onMessage = (event) => {
-    void onIncoming(event, instance, config);
+    onIncoming(event, instance, config).catch((error) => {
+      store.log('消息处理异常：' + String((error && error.message) || error));
+      try {
+        instance.reply(event.peer, event.messageId, '处理这条消息时出错：' + String((error && error.message) || error));
+      } catch (e) {
+        /* 兜底回复失败不再抛 */
+      }
+    });
   };
   return { instance, config };
 }

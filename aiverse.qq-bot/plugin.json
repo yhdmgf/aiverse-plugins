@@ -1,7 +1,7 @@
 {
   "id": "aiverse.qq-bot",
   "manifestVersion": 1,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "aiverse",
   "license": "MIT",
   "icon": "message-circle",
@@ -70,6 +70,9 @@
           "draggable": true
         }
       ]
+    },
+    "modelAccess": {
+      "purpose": "把 QQ 消息送进 AiVerse 会话并调用已配置的模型生成回复，/model 时读取供应商与模型列表"
     }
   }
 }
