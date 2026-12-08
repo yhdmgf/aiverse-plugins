@@ -37,6 +37,8 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             ref="${GITHUB_REF_NAME}"
             requested="${ref%/*}"
+            # 历史 tag 带 plugin/ 前缀（plugin/gateway/1.0.3），两种都认。
+            requested="${requested#plugin/}"
             tag_version="${ref##*/}"
           else
             requested="$INPUT_PLUGIN"
