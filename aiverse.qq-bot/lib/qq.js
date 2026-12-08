@@ -13,7 +13,12 @@ const https = require('https');
 const { log } = require('./store');
 
 const API_BASE = 'https://api.sgroup.qq.com';
+const SANDBOX_BASE = 'https://sandbox.api.sgroup.qq.com';
 const TOKEN_URL = 'https://bots.qq.com/app/getAppAccessToken';
+
+function apiBase(sandbox) {
+  return sandbox ? SANDBOX_BASE : API_BASE;
+}
 /** 群与私聊消息事件。 */
 const INTENT_GROUP_AND_C2C = 1 << 25;
 
@@ -49,6 +54,7 @@ function request(url, options, body) {
         const chunks = [];
         res.on('data', (chunk) => chunks.push(chunk));
         res.on('end', () => {
+          clearTimeout(overall);
           const text = Buffer.concat(chunks).toString('utf8');
           let json = null;
           try {
@@ -65,8 +71,9 @@ function request(url, options, body) {
         });
       }
     );
-    req.on('timeout', () => req.destroy(new Error('请求超时')));
-    req.on('error', reject);
+    const overall = setTimeout(() => req.destroy(new Error('请求超时（总时长 20s）')), 20000);
+    req.on('timeout', () => req.destroy(new Error('socket 空闲超时')));
+    req.on('error', (err) => { clearTimeout(overall); reject(err); });
     if (payload) req.write(payload);
     req.end();
   });
@@ -132,11 +139,10 @@ class QQBotClient {
   }
 
   async api(method, apiPath, body) {
-    const url =
-      (this.config.sandbox && apiPath.indexOf('/sandbox') !== 0 ? '/sandbox' : '') + apiPath;
+    const url = apiBase(this.config.sandbox) + apiPath;
     const send = async (force) => {
       const token = await this.accessToken(force);
-      return request(API_BASE + url, {
+      return request(url, {
         method,
         headers: { Authorization: 'QQBot ' + token },
       }, body);
@@ -193,15 +199,18 @@ class QQBotClient {
 
   async connect() {
     const token = await this.accessToken(false);
-    const info = await request(API_BASE + '/gateway', {
+    log('开始获取 WebSocket 网关地址');
+    const base = apiBase(this.config.sandbox);
+    const info = await request(base + '/gateway', {
       headers: { Authorization: 'QQBot ' + token },
     });
-    if (!info.url) throw new Error('未拿到 WebSocket 网关地址');
+    if (!info.url) throw new Error('未拿到 WebSocket 网关地址：' + JSON.stringify(info).slice(0, 200));
     const WebSocketImpl = globalThis.WebSocket || tryRequireWs();
     if (!WebSocketImpl) throw new Error('当前运行时不支持 WebSocket（需要 Node ≥ 21 或内置 ws）');
     log('连接网关：' + info.url);
     const ws = new WebSocketImpl(info.url);
     this.ws = ws;
+    ws.onopen = () => log('WebSocket 已连接，等待 HELLO');
 
     ws.onmessage = (event) => {
       let payload;
