@@ -72,9 +72,29 @@ function isAllowed(peer, config) {
   return config.allowUsers.indexOf(peer.id) >= 0;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** 从消息列表里取本轮最后一条助手正文；没有就返回空串。 */
+async function readAssistantReply(sessionId, since) {
+  const list = await hostCall('host.chat.listMessages', { sessionId, limit: 40 });
+  const messages = (list && list.messages) || [];
+  let reply = '';
+  for (const message of messages) {
+    if (message.role !== 'assistant') continue;
+    if (!message.content) continue;
+    if (typeof message.timestamp === 'number' && message.timestamp < since - 1000) continue;
+    reply = message.content;
+  }
+  return reply;
+}
+
 /** 等 agent 跑完后取最后一条助手正文；期间按需自动放行工具审批。 */
 async function collectReply(sessionId, since, config, shouldStop) {
   const deadline = Date.now() + config.runTimeoutMs;
+  // 刚判定结束时，最终回复可能还没落库；留一段短重试窗口，避免把“还在生成”误判成空回复。
+  const flushDeadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     if (shouldStop && shouldStop()) return '';
     const waited = await hostCall('host.chat.waitForRun', {
@@ -98,14 +118,14 @@ async function collectReply(sessionId, since, config, shouldStop) {
       }
     }
     if (waited && !waited.timedOut) {
-      const list = await hostCall('host.chat.listMessages', { sessionId, limit: 40 });
-      const messages = (list && list.messages) || [];
-      let reply = '';
-      for (const message of messages) {
-        if (message.role !== 'assistant') continue;
-        if (!message.content) continue;
-        if (typeof message.timestamp === 'number' && message.timestamp < since - 1000) continue;
-        reply = message.content;
+      let reply = await readAssistantReply(sessionId, since);
+      let flushAt = Date.now();
+      while (!reply && Date.now() < flushDeadline) {
+        // 终态已到但消息列表暂时为空：等 1 秒再读，最多 15 秒。
+        if (shouldStop && shouldStop()) return '';
+        await sleep(1000);
+        reply = await readAssistantReply(sessionId, since);
+        flushAt = Date.now();
       }
       return reply;
     }
