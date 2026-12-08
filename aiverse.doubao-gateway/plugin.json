@@ -126,7 +126,7 @@
     "zh-CN": "豆包网页网关"
   },
   "publisher": "aiverse",
-  "repository": "https://github.com/yhdmgf/aiverserules",
+  "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "runtime": {
     "entry": "dist/main.js",
     "resident": true,

@@ -7,7 +7,7 @@
   },
   "version": "1.5.3",
   "publisher": "bigorange",
-  "repository": "https://github.com/yhdmgf/aiverserules",
+  "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "description": {
     "zh-CN": "登录 GitHub 后自动获取你的仓库项目：账号工作台、仓库列表与详情、语言构成、分支、提交、Issue/PR、代码浏览与搜索，全部工具同时以本地 MCP 服务对外提供，可接入任意 MCP 客户端。",
     "default": "GitHub workspace tools after login: dashboard, repositories, branches, commits, issues, pulls, file browsing, search — exposed both as plugin tools and a local MCP server."

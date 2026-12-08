@@ -7,7 +7,7 @@
   },
   "version": "1.1.0",
   "publisher": "aiverse",
-  "repository": "https://github.com/yhdmgf/aiverserules",
+  "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "description": {
     "default": "List installed runtime tools and dependencies in the current environment, grouped with versions. By 惊寒.",
     "zh-CN": "探测并显示当前执行环境里已安装的运行时与依赖，按类别分组并带版本号。作者：惊寒。"

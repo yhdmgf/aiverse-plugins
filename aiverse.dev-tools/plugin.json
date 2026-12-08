@@ -7,7 +7,7 @@
   },
   "version": "1.1.1",
   "publisher": "aiverse",
-  "repository": "https://github.com/yhdmgf/aiverserules",
+  "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "description": {
     "default": "Build and clean the current Flutter or Android project.",
     "zh-CN": "为当前 Flutter / Android 项目提供构建与清理工具。"
