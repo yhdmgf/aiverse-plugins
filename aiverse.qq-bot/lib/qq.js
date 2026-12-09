@@ -352,7 +352,7 @@ class QQBotClient {
       log('机器人已上线：' + (this.botInfo ? this.botInfo.username : '(未知)'));
       return;
     }
-    if (type === 'C2C_MESSAGE_CREATE' || type === 'GROUP_AT_MESSAGE_CREATE') {
+    if (type === 'C2C_MESSAGE_CREATE' || type === 'GROUP_AT_MESSAGE_CREATE' || type === 'GROUP_MESSAGE_CREATE') {
       if (!data.id || this.seen.has(data.id)) return;
       this.seen.add(data.id);
       if (this.seen.size > 800) {
@@ -386,7 +386,7 @@ class QQBotClient {
       if (!text && !images.length) return;
       if (this.onMessage) {
         try {
-          this.onMessage({ peer, text, images, messageId: data.id, raw: data });
+          this.onMessage({ peer, text, images, messageId: data.id, eventType: type, raw: data });
         } catch (error) {
           log('处理消息出错：' + String((error && error.message) || error));
         }

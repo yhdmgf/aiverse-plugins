@@ -355,6 +355,11 @@ async function onIncoming(event, instance, config) {
     }
     return;
   }
+  // 群内回复策略：at 模式只响应 @ 机器人的事件；auto 模式普通群消息也处理。
+  if (peer.kind === 'group' && config.groupReplyMode !== 'auto' && event.eventType !== 'GROUP_AT_MESSAGE_CREATE') {
+    store.log('群模式为仅 @，忽略普通群消息：' + bridge.peerKey(peer));
+    return;
+  }
   const command = text.trim();
   if (command.startsWith('/')) {
     const handled = await handleCommand(command, peer, messageId, instance);
@@ -469,6 +474,23 @@ async function onIncoming(event, instance, config) {
   }
 }
 
+async function reconnectIfReady() {
+  const next = store.readConfig();
+  const nextSecret = await readSecret();
+  if (next.enabled && next.appId && nextSecret) {
+    try {
+      const instance = await ensureClient();
+      await instance.start();
+      void ensureOverlay();
+      store.log('已重新连接 QQ 网关');
+    } catch (error) {
+      store.log('重新连接失败：' + String((error && error.message) || error));
+    }
+  } else {
+    await closeOverlay();
+  }
+}
+
 async function ensureClient() {
   if (client) return client;
   if (connecting) return connecting;
@@ -569,20 +591,7 @@ const handlers = {
       client = null;
     }
     // 保存后立刻重连：否则改完白名单连接已经断了，QQ 发消息不会有任何反应。
-    const next = store.readConfig();
-    const nextSecret = await readSecret();
-    if (next.enabled && next.appId && nextSecret) {
-      try {
-        const instance = await ensureClient();
-        await instance.start();
-        void ensureOverlay();
-        store.log('配置已保存，已重新连接 QQ 网关');
-      } catch (error) {
-        store.log('配置保存后重连失败：' + String((error && error.message) || error));
-      }
-    } else {
-      await closeOverlay();
-    }
+    await reconnectIfReady();
     return statusPayload();
   },
 
@@ -659,6 +668,8 @@ const handlers = {
       client = null;
     }
     bindSession = null;
+    // 绑定完成后自动重连，否则要手动点一次“连接”。
+    await reconnectIfReady();
     return { ok: true, appId: result.appId };
   },
 
@@ -669,9 +680,13 @@ const handlers = {
     const peerId = String((args && args.peerId) || '').trim();
     const text = String((args && args.text) || '').trim();
     if (!peerId || !text) return { ok: false, error: 'peerId 与 text 必填' };
+    const config = store.readConfig();
+    const peer = { kind, id: peerId };
+    if (!bridge.isAllowed(peer, config)) {
+      return { ok: false, error: '目标不在白名单内，拒绝主动推送' };
+    }
     const instance = await ensureClient();
     if (!instance || instance.status !== 'online') return { ok: false, error: '尚未连接 QQ 网关' };
-    const config = store.readConfig();
     const chunks = bridge.splitReply(text, config.maxReplyChars);
     for (const chunk of chunks) {
       await instance.push({ kind, id: peerId }, chunk);
