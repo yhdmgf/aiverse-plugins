@@ -1,7 +1,0 @@
-{
-  "type": "object",
-  "properties": {
-    "force": { "type": "boolean", "description": "忽略缓存，强制重新探测" }
-  },
-  "required": []
-}
