@@ -78,12 +78,14 @@ function sleep(ms) {
 
 /** 从消息列表里取本轮最后一条助手正文；没有就返回空串。 */
 async function readAssistantReply(sessionId, since) {
-  const list = await hostCall('host.chat.listMessages', { sessionId, limit: 40 });
+  const list = await hostCall('host.chat.listMessages', { sessionId, limit: 60 });
   const messages = (list && list.messages) || [];
   let reply = '';
   for (const message of messages) {
     if (message.role !== 'assistant') continue;
-    if (!message.content) continue;
+    if (!message.content || !String(message.content).trim()) continue;
+    // 自动压缩 / 上下文摘要不是本轮回答，跳过，避免把摘要当成回复发到 QQ。
+    if (message.isCompactionMarker || message.isContextSummary || message.isCompacted) continue;
     if (typeof message.timestamp === 'number' && message.timestamp < since - 1000) continue;
     reply = message.content;
   }
@@ -93,8 +95,8 @@ async function readAssistantReply(sessionId, since) {
 /** 等 agent 跑完后取最后一条助手正文；期间按需自动放行工具审批。 */
 async function collectReply(sessionId, since, config, shouldStop) {
   const deadline = Date.now() + config.runTimeoutMs;
-  // 刚判定结束时，最终回复可能还没落库；留一段短重试窗口，避免把“还在生成”误判成空回复。
-  const flushDeadline = Date.now() + 15000;
+  // run 结束但正文还没落库、或 submit 后 run 尚未起来时的空转保护：连续 45 拍仍无正文即放弃。
+  let idleMisses = 0;
   while (Date.now() < deadline) {
     if (shouldStop && shouldStop()) return '';
     const waited = await hostCall('host.chat.waitForRun', {
@@ -117,18 +119,18 @@ async function collectReply(sessionId, since, config, shouldStop) {
         /* 审批查询失败不影响主流程 */
       }
     }
-    if (waited && !waited.timedOut) {
-      let reply = await readAssistantReply(sessionId, since);
-      let flushAt = Date.now();
-      while (!reply && Date.now() < flushDeadline) {
-        // 终态已到但消息列表暂时为空：等 1 秒再读，最多 15 秒。
-        if (shouldStop && shouldStop()) return '';
-        await sleep(1000);
-        reply = await readAssistantReply(sessionId, since);
-        flushAt = Date.now();
-      }
-      return reply;
+    const reply = await readAssistantReply(sessionId, since);
+    if (reply) return reply;
+    const running = !!(waited && (waited.timedOut === true || (waited.run && waited.run.running === true)));
+    if (running) {
+      idleMisses = 0;
+      continue;
     }
+    // 空闲但没读到正文：可能是 submit 还没把 run 拉起来，也可能是终态消息尚未落库。
+    // 原先这里 15 秒后直接返回空，长任务会把“应用里已经出的回复”丢掉。
+    idleMisses += 1;
+    if (idleMisses > 45) return '';
+    await sleep(1000);
   }
   return '';
 }
@@ -206,4 +208,4 @@ function resetPeer(peer) {
   return old.sessionId;
 }
 
-module.exports = { handleMessage, splitReply, peerKey, ensureSession, isAllowed, currentSession, resetPeer };
+module.exports = { handleMessage, splitReply, peerKey, ensureSession, isAllowed, currentSession, resetPeer, collectReply, readAssistantReply };

@@ -364,16 +364,38 @@ async function onIncoming(event, instance, config) {
     }
   }
   store.log('收到 ' + bridge.peerKey(peer) + '：' + text.slice(0, 60));
+  const pending = bridge.handleMessage(peer, text, messageId, config);
   const result = await Promise.race([
-    bridge.handleMessage(peer, text, messageId, config),
+    pending,
     new Promise((resolve) => setTimeout(
       () => resolve({ ok: false, empty: true, timeout: true }),
       Math.max(30000, Number(config.runTimeoutMs) || 180000) + 60000
     )),
   ]);
   if (!result.ok) {
+    if (result.timeout) {
+      // 宿主仍在跑：先回执，跑完后主动补发。否则会出现“应用里已经出回复、QQ 永远收不到”。
+      try {
+        await instance.reply(peer, messageId, '这条还在跑，跑完我把结果发过来。');
+      } catch (e) {
+        /* 被动回复窗口可能已过，忽略 */
+      }
+      pending
+        .then(async (later) => {
+          if (!later || !later.ok || !later.text) return;
+          for (const chunk of bridge.splitReply(later.text, config.maxReplyChars)) {
+            try {
+              await instance.push(peer, chunk);
+            } catch (e) {
+              store.log('超时后补发失败：' + String((e && e.message) || e));
+            }
+          }
+        })
+        .catch((e) => store.log('超时后补发任务异常：' + String((e && e.message) || e)));
+      return;
+    }
     try {
-      await instance.reply(peer, messageId, result.timeout ? '这条跑太久了，先停在应用里，稍后在会话里看结果。' : '这条还在处理，等它跑完再发新的。');
+      await instance.reply(peer, messageId, '这条还在处理，等它跑完再发新的。');
     } catch (e) {
       /* 忽略 */
     }
@@ -385,11 +407,14 @@ async function onIncoming(event, instance, config) {
     } catch (e) {
       const detail = String((e && e.message) || e);
       // 被动回复窗口（腾讯限制：同一条消息 5 分钟内、最多回 5 条）过了，退回主动消息。
-      if (/msg_id|message_id|过期|超时|无效/i.test(detail)) {
-        store.log('被动回复失败，改用主动消息：' + detail);
+      // 主动消息也失败时只记日志：不能让第一段失败把后面几段一起吞掉。
+      store.log(/msg_id|message_id|过期|超时|无效/i.test(detail)
+        ? '被动回复失败，改用主动消息：' + detail
+        : '回复下发失败，改用主动消息：' + detail);
+      try {
         await instance.push(peer, chunk);
-      } else {
-        throw e;
+      } catch (pushError) {
+        store.log('主动消息也失败：' + String((pushError && pushError.message) || pushError));
       }
     }
   }
