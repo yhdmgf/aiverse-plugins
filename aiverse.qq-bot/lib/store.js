@@ -22,7 +22,7 @@ const DEFAULT_CONFIG = {
   /** 每个 QQ 会话等待 agent 结束的最长时间。 */
   runTimeoutMs: 180000,
   /** 单条 QQ 消息的最大长度，超出按段落切分。 */
-  maxReplyChars: 1800,
+  maxReplyChars: 900,
   /** 是否把工具审批自动放行（危险：等于把手机权限交给 QQ 里的人）。 */
   autoApproveTools: false,
 };

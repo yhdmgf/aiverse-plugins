@@ -36,7 +36,9 @@ async function buildClient() {
   const appSecret = await readSecret();
   const instance = new QQBotClient(Object.assign({}, config, { appSecret }));
   instance.onMessage = (event) => {
-    onIncoming(event, instance, config).catch((error) => {
+    // 每条消息都重新读配置：白名单等改动立即生效，不必重连也能拦住。
+    const fresh = store.readConfig();
+    onIncoming(event, instance, fresh).catch((error) => {
       store.log('消息处理异常：' + String((error && error.message) || error));
       try {
         instance.reply(event.peer, event.messageId, '处理这条消息时出错：' + String((error && error.message) || error));
@@ -195,6 +197,7 @@ async function handleCommand(text, peer, messageId, instance) {
   };
 
   if (['new', 'reset', '新对话', '重开'].indexOf(name) >= 0) {
+    bridge.cancelPeer(peer);
     const old = bridge.resetPeer(peer);
     await say(old
       ? '已开新对话，旧会话 ' + old.slice(0, 8) + ' 还留在应用里。'
@@ -202,6 +205,7 @@ async function handleCommand(text, peer, messageId, instance) {
     return true;
   }
   if (['stop', 'cancel', '中断', '停止'].indexOf(name) >= 0) {
+    const dropped = bridge.cancelPeer(peer);
     const sessionId = bridge.currentSession(peer);
     if (!sessionId) {
       await say('还没有会话。');
@@ -209,9 +213,40 @@ async function handleCommand(text, peer, messageId, instance) {
     }
     try {
       await rpc.hostCall('host.chat.stop', { sessionId });
-      await say('已中断当前回复。');
+      await say('已中断当前回复。' + (dropped > 1 ? '排队中的另外 ' + (dropped - 1) + ' 条也取消了。' : ''));
     } catch (e) {
       await say('中断失败：' + String((e && e.message) || e));
+    }
+    return true;
+  }
+  if (['approve', 'allow', '同意', '放行', 'deny', 'reject', '拒绝'].indexOf(name) >= 0) {
+    const allow = ['approve', 'allow', '同意', '放行'].indexOf(name) >= 0;
+    const sessionId = bridge.currentSession(peer);
+    if (!sessionId) {
+      await say('还没有会话。');
+      return true;
+    }
+    let approvals;
+    try {
+      approvals = await rpc.hostCall('host.chat.listApprovals', { sessionId });
+    } catch (e) {
+      await say('读取审批失败：' + String((e && e.message) || e));
+      return true;
+    }
+    const tool = approvals && approvals.tool;
+    if (!tool) {
+      await say('当前没有待审批的工具调用。');
+      return true;
+    }
+    try {
+      await rpc.hostCall('host.chat.resolveToolApproval', {
+        sessionId,
+        requestId: tool.id,
+        choice: allow ? 'once' : 'reject',
+      });
+      await say((allow ? '已放行：' : '已拒绝：') + (tool.toolName || '工具'));
+    } catch (e) {
+      await say('审批失败：' + String((e && e.message) || e));
     }
     return true;
   }
@@ -248,7 +283,7 @@ async function handleCommand(text, peer, messageId, instance) {
     return true;
   }
   if (['help', '帮助', '?'].indexOf(name) >= 0) {
-    await say('/new 新对话　/model 切换模型　/stop 中断　/status 状态　/help 帮助');
+    await say('/new 新对话　/model 切换模型　/stop 中断　/approve 放行　/deny 拒绝　/status 状态　/help 帮助');
     return true;
   }
   return false;
@@ -364,7 +399,15 @@ async function onIncoming(event, instance, config) {
     }
   }
   store.log('收到 ' + bridge.peerKey(peer) + '：' + text.slice(0, 60));
-  const pending = bridge.handleMessage(peer, text, messageId, config);
+  const pending = bridge.handleMessage(peer, text, messageId, config, {
+    notice: async (body) => {
+      try {
+        await instance.push(peer, body);
+      } catch (e) {
+        store.log('提醒发送失败：' + String((e && e.message) || e));
+      }
+    },
+  });
   const result = await Promise.race([
     pending,
     new Promise((resolve) => setTimeout(
@@ -376,7 +419,7 @@ async function onIncoming(event, instance, config) {
     if (result.timeout) {
       // 宿主仍在跑：先回执，跑完后主动补发。否则会出现“应用里已经出回复、QQ 永远收不到”。
       try {
-        await instance.reply(peer, messageId, '这条还在跑，跑完我把结果发过来。');
+        await instance.reply(peer, messageId, '这条还在跑，跑完我把结果发过来；要停就发 /stop。');
       } catch (e) {
         /* 被动回复窗口可能已过，忽略 */
       }
@@ -395,7 +438,13 @@ async function onIncoming(event, instance, config) {
       return;
     }
     try {
-      await instance.reply(peer, messageId, '这条还在处理，等它跑完再发新的。');
+      await instance.reply(
+        peer,
+        messageId,
+        result.empty
+          ? '这一轮没有产出内容（可能被中断、工具被拒绝或模型报错）。可以重发一次，或发 /new 开新对话。'
+          : '这条还在处理，等它跑完再发新的。'
+      );
     } catch (e) {
       /* 忽略 */
     }
@@ -518,6 +567,21 @@ const handlers = {
     if (client) {
       await client.stop();
       client = null;
+    }
+    // 保存后立刻重连：否则改完白名单连接已经断了，QQ 发消息不会有任何反应。
+    const next = store.readConfig();
+    const nextSecret = await readSecret();
+    if (next.enabled && next.appId && nextSecret) {
+      try {
+        const instance = await ensureClient();
+        await instance.start();
+        void ensureOverlay();
+        store.log('配置已保存，已重新连接 QQ 网关');
+      } catch (error) {
+        store.log('配置保存后重连失败：' + String((error && error.message) || error));
+      }
+    } else {
+      await closeOverlay();
     }
     return statusPayload();
   },

@@ -173,7 +173,7 @@
     $('allowUsers').value = (data.allowUsers || []).join('\n');
     $('allowGroups').value = (data.allowGroups || []).join('\n');
     $('groupReplyMode').value = data.groupReplyMode || 'at';
-    $('maxReplyChars').value = data.maxReplyChars || 1800;
+    $('maxReplyChars').value = data.maxReplyChars || 900;
     $('runTimeoutMs').value = Math.round((data.runTimeoutMs || 180000) / 1000);
     $('secretHint').textContent = data.hasSecret
       ? '密钥已保存（显示为占位，重新填写才会覆盖）'

@@ -11,6 +11,8 @@ const { hostCall } = require('./rpc');
 const store = require('./store');
 
 const queues = new Map();
+/** peerKey → 尚未完成的 job 集合，/stop 与 /new 时统一标记取消。 */
+const pendingJobs = new Map();
 
 function peerKey(peer) {
   return peer.kind + ':' + peer.id;
@@ -93,7 +95,8 @@ async function readAssistantReply(sessionId, since) {
 }
 
 /** 等 agent 跑完后取最后一条助手正文；期间按需自动放行工具审批。 */
-async function collectReply(sessionId, since, config, shouldStop) {
+async function collectReply(sessionId, since, config, shouldStop, notice) {
+  let approvalNotified = false;
   const deadline = Date.now() + config.runTimeoutMs;
   // run 结束但正文还没落库、或 submit 后 run 尚未起来时的空转保护：连续 45 拍仍无正文即放弃。
   let idleMisses = 0;
@@ -103,10 +106,10 @@ async function collectReply(sessionId, since, config, shouldStop) {
       sessionId,
       timeoutMs: Math.min(15000, Math.max(2000, deadline - Date.now())),
     });
-    if (config.autoApproveTools) {
-      try {
-        const approvals = await hostCall('host.chat.listApprovals', { sessionId });
-        if (approvals && approvals.tool) {
+    try {
+      const approvals = await hostCall('host.chat.listApprovals', { sessionId });
+      if (approvals && approvals.tool) {
+        if (config.autoApproveTools) {
           await hostCall('host.chat.resolveToolApproval', {
             sessionId,
             requestId: approvals.tool.id,
@@ -115,9 +118,14 @@ async function collectReply(sessionId, since, config, shouldStop) {
           store.log('自动放行工具审批：' + approvals.tool.toolName);
           continue;
         }
-      } catch (e) {
-        /* 审批查询失败不影响主流程 */
+        // 不自动放行时必须告诉 QQ 那头在等审批，否则只会看到一直“正在处理”。
+        if (!approvalNotified && typeof notice === 'function') {
+          approvalNotified = true;
+          await notice('需要审批：' + (approvals.tool.toolName || '工具') + '\n回复 /approve 放行，/deny 拒绝。');
+        }
       }
+    } catch (e) {
+      /* 审批查询失败不影响主流程 */
     }
     const reply = await readAssistantReply(sessionId, since);
     if (reply) return reply;
@@ -139,8 +147,9 @@ async function handleOne(job) {
   const { peer, text, messageId, config } = job;
   const { key, sessionId } = await ensureSession(peer);
   const since = Date.now();
+  job.sessionId = sessionId;
   await hostCall('host.chat.sendMessage', { sessionId, text });
-  const reply = await collectReply(sessionId, since, config, () => job.cancelled);
+  const reply = await collectReply(sessionId, since, config, () => job.cancelled, job.notice);
   touch(key);
   if (!reply) {
     return { ok: false, empty: true, sessionId, messageId };
@@ -151,12 +160,21 @@ async function handleOne(job) {
 /**
  * 入队处理一条 QQ 消息；返回最终回复文本（可能为空，表示超时或没内容）。
  */
-function handleMessage(peer, text, messageId, config) {
+function handleMessage(peer, text, messageId, config, hooks) {
   const key = peerKey(peer);
+  const job = { peer, text, messageId, config, cancelled: false, notice: hooks && hooks.notice };
+  const set = pendingJobs.get(key) || new Set();
+  set.add(job);
+  pendingJobs.set(key, set);
+  const cleanup = () => {
+    set.delete(job);
+    if (set.size === 0) pendingJobs.delete(key);
+  };
   const previous = queues.get(key) || Promise.resolve();
   const run = previous
     .catch(() => undefined)
-    .then(() => handleOne({ peer, text, messageId, config }));
+    .then(() => handleOne(job));
+  run.then(cleanup, cleanup);
   queues.set(
     key,
     run.then(
@@ -167,10 +185,51 @@ function handleMessage(peer, text, messageId, config) {
   return run;
 }
 
+/** 把这个对端排队中和正在跑的 job 全部标记取消，返回标记数量。 */
+function cancelPeer(peer) {
+  const set = pendingJobs.get(peerKey(peer));
+  let count = 0;
+  if (set) {
+    for (const job of set) {
+      if (!job.cancelled) {
+        job.cancelled = true;
+        count += 1;
+      }
+    }
+  }
+  queues.delete(peerKey(peer));
+  return count;
+}
+
+/** 把模型输出的 Markdown 压成 QQ 能正常显示的纯文本。 */
+function toPlain(text) {
+  let s = String(text == null ? '' : text);
+  s = s.replace(/^\s*```[^\n]*$/gm, '');
+  s = s.replace(/^\s{0,3}#{1,6}\s+/gm, '');
+  s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
+    .replace(/~~([^~]+)~~/g, '$1');
+  s = s.replace(/`([^`\n]+)`/g, '$1');
+  s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '$1');
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1（$2）');
+  s = s.replace(/^\s*>\s?/gm, '');
+  s = s.replace(/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, '');
+  s = s.replace(/^\s*\|(.*)\|\s*$/gm, function (m, row) {
+    return row.split('|').map(function (cell) { return cell.trim(); })
+      .filter(function (cell) { return cell; }).join('　');
+  });
+  s = s.replace(/^\s*[-*+]\s+/gm, '· ');
+  s = s.replace(/\n{3,}/g, '\n\n');
+  return s.trim();
+}
+
 /** 按长度切分，优先在换行处断，避免把代码块截成两半。 */
 function splitReply(text, limit) {
-  const max = Math.max(200, Number(limit) || 1800);
-  const body = String(text || '').trim();
+  // QQ 单条文本上限约 1000 字，超了直接 400，因此这里再压一道硬上限。
+  const max = Math.min(1000, Math.max(200, Number(limit) || 900));
+  const body = toPlain(text);
   if (!body) return [];
   if (body.length <= max) return [body];
   const parts = [];
@@ -208,4 +267,4 @@ function resetPeer(peer) {
   return old.sessionId;
 }
 
-module.exports = { handleMessage, splitReply, peerKey, ensureSession, isAllowed, currentSession, resetPeer, collectReply, readAssistantReply };
+module.exports = { handleMessage, cancelPeer, splitReply, toPlain, peerKey, ensureSession, isAllowed, currentSession, resetPeer, collectReply, readAssistantReply };
