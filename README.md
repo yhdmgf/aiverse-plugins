@@ -8,11 +8,12 @@ AiVerse 官方插件的 monorepo：根目录下每个子目录是一个独立插
 
 ```text
 .
-├── aiverse.dev-tools/            # 每个插件一个目录
+├── aiverse.scientific-mode/      # 每个插件一个目录
 │   ├── plugin.json               # 插件清单：id / version / runtime / contributes
 │   ├── dist/                     # 运行时脚本
 │   └── ...
-├── bigorange.github-mcp/
+├── aiverse.doubao-gateway/
+├── aiverse.qq-bot/
 ├── scripts/
 │   └── package_plugin.py         # 打包脚本
 └── .github/
@@ -24,13 +25,12 @@ AiVerse 官方插件的 monorepo：根目录下每个子目录是一个独立插
 
 | 目录 | 插件 id | 版本 |
 | --- | --- | --- |
-| `aiverse.dev-tools` | `aiverse.dev-tools` | 1.1.1 |
-| `aiverse.background-approval` | `aiverse.background-approval` | 1.1.1 |
-| `aiverse.gateway` | `aiverse.gateway` | 1.0.3 |
-| `aiverse.env-deps` | `aiverse.env-deps` | 1.1.0 |
-| `bigorange.github-mcp` | `bigorange.github-mcp` | 1.5.3 |
 | `aiverse.scientific-mode` | `aiverse.scientific-mode` | 1.0.2 |
 | `aiverse.doubao-gateway` | `aiverse.doubao-gateway` | 1.1.1 |
+| `aiverse.qq-bot` | `aiverse.qq-bot` | 0.2.0 |
+
+本仓库只保留自研插件。dev-tools、后台审批、小浣熊网关、env-deps、github-mcp 等非自研插件已下线，
+对应目录、tag、Release 资产一并移除，安装请走上游分发渠道。
 
 ## 发版流程
 
