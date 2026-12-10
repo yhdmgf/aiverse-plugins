@@ -42,7 +42,7 @@ https://raw.githubusercontent.com/yhdmgf/aiverseRules/main/index.json
 
 | 目录 | 插件 id | 版本 |
 | --- | --- | --- |
-| `aiverse.scientific-mode` | `aiverse.scientific-mode` | 1.0.2 |
+| `aiverse.scientific-mode` | `aiverse.scientific-mode` | 1.0.6 |
 | `aiverse.doubao-gateway` | `aiverse.doubao-gateway` | 1.1.1 |
 | `aiverse.qq-bot` | `aiverse.qq-bot` | 0.2.0 |
 
