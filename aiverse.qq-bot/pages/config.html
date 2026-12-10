@@ -94,6 +94,9 @@
   <textarea id="allowUsers" placeholder="一次一个 openid"></textarea>
   <label>群白名单（group_openid）</label>
   <textarea id="allowGroups" placeholder="一次一个 group_openid"></textarea>
+  <label>群成员白名单（member_openid，留空表示群内所有人都能用）</label>
+  <textarea id="allowGroupMembers" placeholder="一次一个 member_openid；填了之后群里只有这些人能驱动机器人"></textarea>
+  <div class="hint">群聊里不会自动放行工具审批：群成员无法逐个确认，自动放行等于把手机权限交给整个群。</div>
   <label>群内回复策略</label>
   <select id="groupReplyMode">
     <option value="at">仅 @ 机器人时回复</option>
@@ -173,6 +176,7 @@
     $('autoApproveTools').checked = !!data.autoApproveTools;
     $('allowUsers').value = (data.allowUsers || []).join('\n');
     $('allowGroups').value = (data.allowGroups || []).join('\n');
+    $('allowGroupMembers').value = (data.allowGroupMembers || []).join('\n');
     $('groupReplyMode').value = data.groupReplyMode || 'at';
     $('maxReplyChars').value = data.maxReplyChars || 900;
     $('runTimeoutMs').value = Math.round((data.runTimeoutMs || 180000) / 1000);
@@ -195,6 +199,7 @@
       autoApproveTools: $('autoApproveTools').checked,
       allowUsers: $('allowUsers').value,
       allowGroups: $('allowGroups').value,
+      allowGroupMembers: $('allowGroupMembers').value,
       groupReplyMode: $('groupReplyMode').value,
       maxReplyChars: Number($('maxReplyChars').value) || 1800,
       runTimeoutMs: (Number($('runTimeoutMs').value) || 180) * 1000

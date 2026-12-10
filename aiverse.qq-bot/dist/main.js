@@ -347,9 +347,11 @@ async function onIncoming(event, instance, config) {
     return;
   }
   if (!bridge.isAllowed(peer, config)) {
-    store.log('非白名单来源，忽略：' + bridge.peerKey(peer));
+    store.log('非白名单来源，忽略：' + bridge.peerKey(peer) + (peer.memberId ? '（成员 ' + peer.memberId + '）' : ''));
     try {
-      await instance.reply(peer, messageId, '这个 QQ 号不在白名单里，先让主人在插件设置里加上。');
+      await instance.reply(peer, messageId, peer.kind === 'group'
+        ? '这个群或这个群成员不在白名单里，先让主人在插件设置里加上。'
+        : '这个 QQ 号不在白名单里，先让主人在插件设置里加上。');
     } catch (e) {
       /* 提示失败不影响后续 */
     }
@@ -421,6 +423,15 @@ async function onIncoming(event, instance, config) {
     )),
   ]);
   if (!result.ok) {
+    if (result.queueFull) {
+      try {
+        await instance.reply(peer, messageId,
+          '这条没排上：前面还有 ' + (result.pending || 3) + ' 条在处理。等它们跑完再发，或发 /stop 清空队列。');
+      } catch (e) {
+        /* 忽略 */
+      }
+      return;
+    }
     if (result.timeout) {
       // 宿主仍在跑：先回执，跑完后主动补发。否则会出现“应用里已经出回复、QQ 永远收不到”。
       try {
@@ -475,6 +486,8 @@ async function onIncoming(event, instance, config) {
 }
 
 async function reconnectIfReady() {
+  userDisconnected = false;
+  clearAutoStart();
   const next = store.readConfig();
   const nextSecret = await readSecret();
   if (next.enabled && next.appId && nextSecret) {
@@ -517,6 +530,7 @@ function statusPayload() {
     allowAll: config.allowAll,
     allowUsers: config.allowUsers,
     allowGroups: config.allowGroups,
+    allowGroupMembers: config.allowGroupMembers,
     groupReplyMode: config.groupReplyMode,
     autoApproveTools: config.autoApproveTools,
     maxReplyChars: config.maxReplyChars,
@@ -527,10 +541,37 @@ function statusPayload() {
 }
 
 
-async function boot() {
+/** 用户手动点过“断开”后不再自启动，直到手动连接或改配置。 */
+let userDisconnected = false;
+let autoStartTimer = null;
+let autoStartFailures = 0;
+
+function clearAutoStart() {
+  if (autoStartTimer) clearTimeout(autoStartTimer);
+  autoStartTimer = null;
+}
+
+function scheduleAutoStart(delayMs) {
+  clearAutoStart();
+  autoStartTimer = setTimeout(() => {
+    void autoStart('retry');
+  }, delayMs);
+  if (autoStartTimer.unref) autoStartTimer.unref();
+}
+
+/**
+ * 自启动：插件一加载就把连接拉起来，不等用户点“连接”。
+ * 宿主刚启动时网络、secrets、RPC 都可能还没就绪，失败就退避重试，直到连上或用户关掉插件。
+ */
+async function autoStart(reason) {
+  clearAutoStart();
+  if (userDisconnected) {
+    store.log('用户已手动断开，跳过自启动');
+    return;
+  }
   const config = store.readConfig();
   if (!config.enabled) {
-    store.log('插件已停用，跳过自动连接');
+    store.log('插件已停用，跳过自启动');
     return;
   }
   const secret = await readSecret();
@@ -539,14 +580,24 @@ async function boot() {
     store.log('缺少 AppID 或 AppSecret，等待在配置页填写');
     return;
   }
+  if (client && client.status === 'online') return;
   try {
     const instance = await ensureClient();
     await instance.start();
-    store.log('已连接 QQ 网关');
+    autoStartFailures = 0;
+    store.log('已自动连接 QQ 网关（' + reason + '）');
     void ensureOverlay();
   } catch (error) {
-    store.log('自动连接失败：' + String((error && error.message) || error));
+    autoStartFailures += 1;
+    const delay = Math.min(60000, 5000 * Math.pow(2, Math.min(4, autoStartFailures - 1)));
+    store.log('自动连接失败（第 ' + autoStartFailures + ' 次）：' +
+      String((error && error.message) || error) + '，' + Math.round(delay / 1000) + ' 秒后重试');
+    if (store.readConfig().enabled && !userDisconnected) scheduleAutoStart(delay);
   }
+}
+
+async function boot() {
+  await autoStart('boot');
 }
 
 const handlers = {
@@ -572,6 +623,7 @@ const handlers = {
     if (args.allowAll !== undefined) patch.allowAll = Boolean(args.allowAll);
     if (args.allowUsers !== undefined) patch.allowUsers = store.normalizeList(args.allowUsers);
     if (args.allowGroups !== undefined) patch.allowGroups = store.normalizeList(args.allowGroups);
+    if (args.allowGroupMembers !== undefined) patch.allowGroupMembers = store.normalizeList(args.allowGroupMembers);
     if (args.groupReplyMode !== undefined) patch.groupReplyMode = args.groupReplyMode;
     if (args.autoApproveTools !== undefined) patch.autoApproveTools = Boolean(args.autoApproveTools);
     if (args.maxReplyChars !== undefined) patch.maxReplyChars = Number(args.maxReplyChars);
@@ -596,9 +648,12 @@ const handlers = {
   },
 
   'ui.connect': async () => {
+    userDisconnected = false;
+    clearAutoStart();
     try {
       const instance = await ensureClient();
       const snap = await instance.start();
+      autoStartFailures = 0;
       void ensureOverlay();
       return { ok: true, runtime: snap };
     } catch (error) {
@@ -607,6 +662,8 @@ const handlers = {
   },
 
   'ui.disconnect': async () => {
+    userDisconnected = true;
+    clearAutoStart();
     if (client) await client.stop();
     await closeOverlay();
     return { ok: true, runtime: client ? client.snapshot() : { status: 'idle' } };

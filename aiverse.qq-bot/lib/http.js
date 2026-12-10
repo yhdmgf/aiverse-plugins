@@ -64,34 +64,88 @@ function postJson(url, body, options) {
   });
 }
 
+/** 图片下载上限与重定向次数：QQ 多媒体地址经常 302 跳 CDN，也要防止超大文件写满磁盘。 */
+const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
+
 /** 下载二进制到本地文件，返回 { filePath, sizeBytes, mimeType }。 */
-function downloadFile(url, destDir, fileName) {
+function downloadFile(url, destDir, fileName, redirectsLeft) {
+  const left = redirectsLeft == null ? MAX_REDIRECTS : redirectsLeft;
   return new Promise((resolve, reject) => {
-    const target = new URL(url);
+    let target;
+    try {
+      target = new URL(url);
+    } catch (e) {
+      reject(new Error('图片地址不合法：' + url));
+      return;
+    }
+    if (target.protocol !== 'https:') {
+      reject(new Error('只允许 https 下载图片：' + target.protocol));
+      return;
+    }
     fs.mkdirSync(destDir, { recursive: true, mode: 0o700 });
     const destPath = path.join(destDir, fileName);
     let sizeBytes = 0;
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      fs.unlink(destPath, () => undefined);
+      reject(error);
+    };
     const req = https.request(
       { hostname: target.hostname, path: target.pathname + target.search, method: 'GET', timeout: 20000 },
       (res) => {
+        if (res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 303 ||
+            res.statusCode === 307 || res.statusCode === 308) {
+          res.resume();
+          const location = res.headers.location;
+          if (!location) {
+            fail(new Error('HTTP ' + res.statusCode + ' 缺少 Location'));
+            return;
+          }
+          if (left <= 0) {
+            fail(new Error('重定向次数超过 ' + MAX_REDIRECTS + ' 次'));
+            return;
+          }
+          settled = true;
+          resolve(downloadFile(new URL(location, target).toString(), destDir, fileName, left - 1));
+          return;
+        }
         if (res.statusCode < 200 || res.statusCode >= 300) {
           res.resume();
-          reject(new Error('下载图片失败：HTTP ' + res.statusCode));
+          fail(new Error('下载图片失败：HTTP ' + res.statusCode));
+          return;
+        }
+        const declared = Number(res.headers['content-length'] || 0);
+        if (declared > MAX_DOWNLOAD_BYTES) {
+          res.resume();
+          fail(new Error('图片超过 20MB 上限'));
           return;
         }
         const mimeType = String(res.headers['content-type'] || 'image/jpeg');
         const file = fs.createWriteStream(destPath);
-        res.on('data', (chunk) => { sizeBytes += chunk.length; });
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve({ filePath: destPath, sizeBytes, mimeType });
+        };
+        res.on('data', (chunk) => {
+          sizeBytes += chunk.length;
+          if (sizeBytes > MAX_DOWNLOAD_BYTES) {
+            req.destroy(new Error('图片超过 20MB 上限'));
+          }
+        });
         res.pipe(file);
         file.on('finish', () => {
-          file.close();
-          resolve({ filePath: destPath, sizeBytes, mimeType });
+          file.close(done);
         });
-        file.on('error', (err) => reject(err));
+        file.on('error', fail);
+        res.on('error', fail);
       }
     );
     req.on('timeout', () => req.destroy(new Error('下载图片超时')));
-    req.on('error', (err) => { fs.unlink(destPath, () => undefined); reject(err); });
+    req.on('error', fail);
     req.end();
   });
 }

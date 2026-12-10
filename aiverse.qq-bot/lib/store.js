@@ -17,6 +17,8 @@ const DEFAULT_CONFIG = {
   allowAll: false,
   allowUsers: [],
   allowGroups: [],
+  /** 群成员白名单（member_openid）：非空时群内只允许这些成员驱动机器人。 */
+  allowGroupMembers: [],
   /** 群内回复策略：at = 仅 @ 机器人时才回复；auto = 收到就回。 */
   groupReplyMode: 'at',
   /** 每个 QQ 会话等待 agent 结束的最长时间。 */
@@ -57,6 +59,7 @@ function readConfig() {
   merged.appId = String(merged.appId || '').trim();
   merged.allowUsers = normalizeList(merged.allowUsers);
   merged.allowGroups = normalizeList(merged.allowGroups);
+  merged.allowGroupMembers = normalizeList(merged.allowGroupMembers);
   merged.runTimeoutMs = clampNumber(merged.runTimeoutMs, 30000, 240000, DEFAULT_CONFIG.runTimeoutMs);
   merged.maxReplyChars = clampNumber(merged.maxReplyChars, 200, 2000, DEFAULT_CONFIG.maxReplyChars);
   merged.groupReplyMode = merged.groupReplyMode === 'auto' ? 'auto' : 'at';
@@ -67,6 +70,7 @@ function writeConfig(patch) {
   const next = Object.assign(readConfig(), patch || {});
   if (next.allowUsers) next.allowUsers = normalizeList(next.allowUsers);
   if (next.allowGroups) next.allowGroups = normalizeList(next.allowGroups);
+  if (next.allowGroupMembers) next.allowGroupMembers = normalizeList(next.allowGroupMembers);
   writeJson(CONFIG_FILE, next);
   return readConfig();
 }

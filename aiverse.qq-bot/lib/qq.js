@@ -267,7 +267,8 @@ class QQBotClient {
   }
 
   async identify() {
-    const token = await this.accessToken(true);
+    // 用缓存 token：重连频繁时每次强刷会撞腾讯的换取频率限制，只有 401 才走强制刷新。
+    const token = await this.accessToken(false);
     this.sendRaw({
       op: OP_IDENTIFY,
       d: {
@@ -370,6 +371,8 @@ class QQBotClient {
               kind: 'group',
               id: data.group_openid || '',
               name: 'QQ 群',
+              // 群内成员身份：用于群成员白名单，缺省时按空串处理（老版本事件没有该字段）。
+              memberId: (data.author && (data.author.member_openid || data.author.id)) || '',
             };
       if (!peer.id) return;
       const text = String(data.content || '').trim();

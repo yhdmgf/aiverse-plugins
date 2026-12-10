@@ -55,4 +55,15 @@ assert.strictEqual(vision.guessExt('image/png', 'a.png'), 'png');
 assert.strictEqual(vision.guessExt('image/jpeg', ''), 'jpg');
 assert.strictEqual(vision.guessExt('image/gif', 'x.gif'), 'gif');
 
+// 群成员白名单：名单非空时逐人校验，主动推送只校验群
+const withMembers = { allowAll: false, allowUsers: [], allowGroups: ['g1'], allowGroupMembers: ['m1'] };
+assert.strictEqual(bridge.isAllowed({ kind: 'group', id: 'g1', memberId: 'm1' }, withMembers), true);
+assert.strictEqual(bridge.isAllowed({ kind: 'group', id: 'g1', memberId: 'm2' }, withMembers), false);
+assert.strictEqual(bridge.isAllowed({ kind: 'group', id: 'g1' }, withMembers), true);
+
+// 纯文本化不能吃掉乘号/通配符，但正常强调仍要去掉
+assert.strictEqual(bridge.toPlain('结果是 2*3*4 等于 24'), '结果是 2*3*4 等于 24');
+assert.strictEqual(bridge.toPlain('用 a*b 表示乘法'), '用 a*b 表示乘法');
+assert.strictEqual(bridge.toPlain('这是 *斜体* 文本'), '这是 斜体 文本');
+
 console.log('smoke ok');

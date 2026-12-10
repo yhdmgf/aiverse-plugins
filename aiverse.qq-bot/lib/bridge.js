@@ -13,6 +13,8 @@ const store = require('./store');
 const queues = new Map();
 /** peerKey → 尚未完成的 job 集合，/stop 与 /new 时统一标记取消。 */
 const pendingJobs = new Map();
+/** 单个对端最多排队几条；再多就直接拒绝，避免有人刷屏排到几小时后。 */
+const MAX_PENDING_PER_PEER = 3;
 
 function peerKey(peer) {
   return peer.kind + ':' + peer.id;
@@ -66,11 +68,14 @@ function touch(key) {
 
 function isAllowed(peer, config) {
   if (config.allowAll) return true;
+  const members = config.allowGroupMembers || [];
   if (peer.kind === 'group') {
-    if (config.allowGroups.length === 0) return false;
-    return config.allowGroups.indexOf(peer.id) >= 0;
+    if (!config.allowGroups || config.allowGroups.indexOf(peer.id) < 0) return false;
+    // 群成员白名单非空时逐人校验；主动推送没有成员身份，只校验群本身。
+    if (members.length && peer.memberId && members.indexOf(peer.memberId) < 0) return false;
+    return true;
   }
-  if (config.allowUsers.length === 0) return false;
+  if (!config.allowUsers || config.allowUsers.length === 0) return false;
   return config.allowUsers.indexOf(peer.id) >= 0;
 }
 
@@ -95,8 +100,10 @@ async function readAssistantReply(sessionId, since) {
 }
 
 /** 等 agent 跑完后取最后一条助手正文；期间按需自动放行工具审批。 */
-async function collectReply(sessionId, since, config, shouldStop, notice) {
+async function collectReply(sessionId, since, config, shouldStop, notice, peer) {
   let approvalNotified = false;
+  // 群聊里不自动放行：群成员无法逐个确认，等于把手机权限交给整个群。
+  const canAutoApprove = Boolean(config.autoApproveTools) && !(peer && peer.kind === 'group');
   const deadline = Date.now() + config.runTimeoutMs;
   // run 结束但正文还没落库、或 submit 后 run 尚未起来时的空转保护：连续 45 拍仍无正文即放弃。
   let idleMisses = 0;
@@ -109,7 +116,7 @@ async function collectReply(sessionId, since, config, shouldStop, notice) {
     try {
       const approvals = await hostCall('host.chat.listApprovals', { sessionId });
       if (approvals && approvals.tool) {
-        if (config.autoApproveTools) {
+        if (canAutoApprove) {
           await hostCall('host.chat.resolveToolApproval', {
             sessionId,
             requestId: approvals.tool.id,
@@ -149,7 +156,7 @@ async function handleOne(job) {
   const since = Date.now();
   job.sessionId = sessionId;
   await hostCall('host.chat.sendMessage', { sessionId, text });
-  const reply = await collectReply(sessionId, since, config, () => job.cancelled, job.notice);
+  const reply = await collectReply(sessionId, since, config, () => job.cancelled, job.notice, peer);
   touch(key);
   if (!reply) {
     return { ok: false, empty: true, sessionId, messageId };
@@ -162,8 +169,12 @@ async function handleOne(job) {
  */
 function handleMessage(peer, text, messageId, config, hooks) {
   const key = peerKey(peer);
-  const job = { peer, text, messageId, config, cancelled: false, notice: hooks && hooks.notice };
   const set = pendingJobs.get(key) || new Set();
+  if (set.size >= MAX_PENDING_PER_PEER) {
+    store.log('队列已满（' + set.size + ' 条），丢弃来自 ' + key + ' 的新消息');
+    return Promise.resolve({ ok: false, queueFull: true, pending: set.size, sessionId: '', messageId });
+  }
+  const job = { peer, text, messageId, config, cancelled: false, notice: hooks && hooks.notice };
   set.add(job);
   pendingJobs.set(key, set);
   const cleanup = () => {
@@ -209,7 +220,9 @@ function toPlain(text) {
   s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/__([^_]+)__/g, '$1')
-    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
+    // 单星号/单下划线只在两侧是空白或标点时当强调处理，
+    // 否则会把 2*3*4、a*b 这类式子里的符号一起吃掉。
+    .replace(/(^|[\s(（[【「“])[*_]([^\s*_][^*_\n]{0,80}?)[*_](?=$|[\s)）\]】」”,，。.!?！？;；:：])/gm, '$1$2')
     .replace(/~~([^~]+)~~/g, '$1');
   s = s.replace(/`([^`\n]+)`/g, '$1');
   s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '$1');
