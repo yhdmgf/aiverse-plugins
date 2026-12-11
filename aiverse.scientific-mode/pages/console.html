@@ -242,15 +242,40 @@
     if (!ws) throw new Error('无法解析工作区');
     state.workspace = ws; return ws;
   }
-  function customDir(base) { return joinPath(base, '.aiverse', 'prompts.custom'); }
+  async function pathExists(p) {
+    try {
+      var r = await aicode.fs.list(p);
+      var items = Array.isArray(r) ? r : (r && (r.entries || r.items));
+      if (items) return true;
+    } catch (e) { /* 回退 bash */ }
+    var b = await aicode.bash('if [ -d ' + shQuote(p) + ' ]; then echo __YES__; fi');
+    return Boolean(b && b.output && b.output.indexOf('__YES__') >= 0);
+  }
+  // 宿主目录名：有 .aiverse 就注入 .aiverse，没有就退到官方版的 .aicode。
+  async function pickAppDir(base) {
+    var names = ['.aiverse', '.aicode'];
+    for (var i = 0; i < names.length; i++) {
+      try {
+        if (await pathExists(joinPath(base, names[i]))) return names[i];
+      } catch (e) { /* 探测失败试下一个 */ }
+    }
+    return '.aiverse';
+  }
+  var appDirCache = {};
+  async function customDir(base) {
+    if (!appDirCache[base]) appDirCache[base] = await pickAppDir(base);
+    return joinPath(base, appDirCache[base], 'prompts.custom');
+  }
   async function targetPath() {
     var home = await resolveHome();
     var file = fragmentFile();
     if (state.scope === 'project') {
       var ws = await resolveWorkspace();
-      return { base: ws, dir: customDir(ws), file: joinPath(customDir(ws), file) };
+      var dir = await customDir(ws);
+      return { base: ws, dir: dir, file: joinPath(dir, file) };
     }
-    return { base: home, dir: customDir(home), file: joinPath(customDir(home), file) };
+    var homeDir = await customDir(home);
+    return { base: home, dir: homeDir, file: joinPath(homeDir, file) };
   }
   function backupPath(t, tag) {
     return joinPath(t.dir, BACKUP_DIR, state.scope + '-' + stamp() + (tag ? '-' + tag : '') + '.md');
