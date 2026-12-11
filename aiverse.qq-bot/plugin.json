@@ -14,7 +14,7 @@
   },
   "description": {
     "default": "Turn Tencent's official QQ bot into an AI chat companion and remote driver: chat by default with swappable personas, or prefix /agent to run real tasks in an AiVerse session. QR-code binding, per-chat sessions, image handling, and result push-back when a run finishes.",
-    "zh-CN": "把腾讯官方 QQ 机器人变成陪聊入口：默认直接聊天，可换人格（内置大肥鱼口吻），要干活发 /agent 走会话执行。支持扫码绑定、每个私聊或群独立会话、图片收发与识图，任务跑完会把结果补发回 QQ。"
+    "zh-CN": "把腾讯官方 QQ 机器人变成陪聊入口：默认聊天，聊天内容写进 App 里的真实会话，随时能翻能接话。支持人格切换（内置大肥鱼口吻）、扫码绑定、图片收发与识图，任务跑完会把结果补发回 QQ。"
   },
   "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "runtime": {

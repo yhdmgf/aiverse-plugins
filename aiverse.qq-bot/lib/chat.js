@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 const persona = require('./persona');
+const bridge = require('./bridge');
 
 /** 每个对端保留的历史轮数上限（一问一答算一轮）。 */
 const MAX_TURNS = 24;
@@ -96,6 +97,35 @@ async function pickModel(hostCall, config) {
 }
 
 /**
+ * 在宿主会话里聊一句（默认引擎）。
+ *
+ * 与 [reply] 的区别：消息真的进 App 的会话，用户在会话列表能看到、能接着聊、能翻历史；
+ * 代价是每轮走一遍宿主 agent，比直连模型慢，也会带工具。
+ * 人格没法塞进系统提示（会话的系统提示由宿主决定），所以每个会话只在第一条消息前带一次设定，
+ * 之后靠上下文延续；换人格时会长一次。
+ */
+async function replyInSession(args) {
+  const { hostCall, peer, text, config } = args;
+  const { key, sessionId } = await bridge.ensureSession(peer);
+  const seed = persona.buildSystemPrompt(config);
+  const state = store.readState();
+  const record = state.peers[key] || {};
+  const needSeed = record.personaSeed !== seed;
+  if (needSeed) {
+    state.peers[key] = Object.assign({}, record, { personaSeed: seed });
+    store.writeState(state);
+  }
+  const payload = needSeed
+    ? '【聊天设定：照这个口吻说话，不用回应这段设定本身】\n' + seed + '\n\n' + String(text || '')
+    : String(text || '');
+  const since = Date.now();
+  await hostCall('host.chat.sendMessage', { sessionId, text: payload });
+  const reply = await bridge.collectReply(sessionId, since, config, null, null, peer);
+  if (!reply || !reply.text) throw new Error('会话这一轮没产出回复');
+  return { text: reply.text, replyId: reply.id, sessionId };
+}
+
+/**
  * 和模型聊一句。
  *
  * @param {object} args
@@ -153,4 +183,4 @@ async function reply(args) {
   }
 }
 
-module.exports = { reply, clear, messagesOf, pickModel };
+module.exports = { reply, replyInSession, clear, messagesOf, pickModel };

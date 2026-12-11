@@ -31,8 +31,10 @@ const DEFAULT_CONFIG = {
   fallbackPush: true,
   /** 有工具在等审批时提醒 QQ 那头，不用一直守着应用。 */
   approvalNotify: true,
-  /** 陪聊模式：私聊直接和模型聊天，不走 Agent 工具循环。 */
+  /** 陪聊模式：私聊直接和模型聊天，不必每条都跑任务。 */
   chatMode: true,
+  /** 陪聊引擎：session = 走宿主会话（App 里能看到聊天）；model = 直连模型（更轻快，只在 QQ 里可见）。 */
+  chatEngine: 'session',
   /** 陪聊人格预设 id（见 lib/persona.js）。 */
   persona: 'dafeiyu',
   /** 追加到人格后面的自写口吻。 */
@@ -76,6 +78,7 @@ function writeJson(file, value) {
 function readConfig() {
   const merged = Object.assign({}, DEFAULT_CONFIG, readJson(CONFIG_FILE, {}));
   merged.appId = String(merged.appId || '').trim();
+  if (merged.chatEngine !== 'model') merged.chatEngine = 'session';
   merged.allowUsers = normalizeList(merged.allowUsers);
   merged.allowGroups = normalizeList(merged.allowGroups);
   merged.allowGroupMembers = normalizeList(merged.allowGroupMembers);

@@ -214,8 +214,17 @@ async function handleChat(peer, text, messageId, instance, config) {
     return;
   }
   let out = '';
+  let sessionId = '';
+  let replyId = '';
   try {
-    out = await chat.reply({ hostCall: rpc.hostCall, peer, text, config });
+    if (config.chatEngine === 'model') {
+      out = await chat.reply({ hostCall: rpc.hostCall, peer, text, config });
+    } else {
+      const res = await chat.replyInSession({ hostCall: rpc.hostCall, peer, text, config });
+      out = res.text;
+      sessionId = res.sessionId;
+      replyId = res.replyId;
+    }
   } catch (e) {
     const detail = String((e && e.message) || e);
     store.log('陪聊失败：' + detail);
@@ -235,6 +244,7 @@ async function handleChat(peer, text, messageId, instance, config) {
     return;
   }
   const chunks = bridge.splitReply(out, config.maxReplyChars);
+  if (sessionId) bridge.markPushed(sessionId, replyId, out);
   for (let i = 0; i < chunks.length; i += 1) {
     try {
       if (i === 0) await instance.reply(peer, messageId, chunks[i]);
@@ -930,6 +940,7 @@ const handlers = {
     if (args.fallbackPush !== undefined) patch.fallbackPush = Boolean(args.fallbackPush);
     if (args.approvalNotify !== undefined) patch.approvalNotify = Boolean(args.approvalNotify);
     if (args.chatMode !== undefined) patch.chatMode = Boolean(args.chatMode);
+    if (args.chatEngine !== undefined) patch.chatEngine = args.chatEngine === 'model' ? 'model' : 'session';
     if (args.allowAllC2C !== undefined) patch.allowAllC2C = Boolean(args.allowAllC2C);
     if (args.persona !== undefined) patch.persona = String(args.persona || 'dafeiyu');
     if (args.personaCustom !== undefined) patch.personaCustom = String(args.personaCustom || '');

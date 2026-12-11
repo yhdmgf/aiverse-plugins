@@ -110,6 +110,11 @@
     <span>陪聊模式<small>直接和模型聊天，一句一句回，不起工具循环；关掉后消息进 Agent 执行任务</small></span>
     <input type="checkbox" id="chatMode" style="width:auto">
   </div>
+  <label>陪聊引擎</label>
+  <select id="chatEngine">
+    <option value="session">宿主会话（推荐，App 会话列表里能看到聊天）</option>
+    <option value="model">直连模型（更快更省，但只在 QQ 里能看到）</option>
+  </select>
   <div class="switch">
     <span>放开所有私聊来源<small class="warn">不开白名单也能聊（群里仍然只认白名单，且不能跑任务）</small></span>
     <input type="checkbox" id="allowAllC2C" style="width:auto">
@@ -210,6 +215,7 @@
     $('autoApproveTools').checked = !!data.autoApproveTools;
     $('chatMode').checked = data.chatMode !== false;
     $('allowAllC2C').checked = data.allowAllC2C !== false;
+    $('chatEngine').value = data.chatEngine === 'model' ? 'model' : 'session';
     $('persona').value = data.persona || 'dafeiyu';
     $('personaCustom').value = data.personaCustom || '';
     $('chatTurns').value = data.chatTurns == null ? 12 : data.chatTurns;
@@ -241,6 +247,7 @@
       autoApproveTools: $('autoApproveTools').checked,
       chatMode: $('chatMode').checked,
       allowAllC2C: $('allowAllC2C').checked,
+      chatEngine: $('chatEngine').value,
       persona: $('persona').value,
       personaCustom: $('personaCustom').value,
       chatTurns: Number($('chatTurns').value) || 0,
