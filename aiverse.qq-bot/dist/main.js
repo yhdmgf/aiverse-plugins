@@ -12,6 +12,8 @@ const store = require('../lib/store');
 const bridge = require('../lib/bridge');
 const { QQBotClient } = require('../lib/qq');
 const vision = require('../lib/vision');
+const chat = require('../lib/chat');
+const persona = require('../lib/persona');
 const bind = require('../lib/bind');
 
 const SECRET_KEY = 'qq-bot.appSecret';
@@ -185,6 +187,68 @@ async function pickVisionModel(peer) {
   throw new Error('没有可用的视觉模型，先在应用里配置供应商和模型');
 }
 
+/** 每个对端最近一分钟的发消息时间，用来挡刷屏。 */
+const chatRate = new Map();
+
+function chatRateLimited(peer, config) {
+  const key = bridge.peerKey(peer);
+  const now = Date.now();
+  const recent = (chatRate.get(key) || []).filter((t) => now - t < 60000);
+  if (recent.length >= config.chatPerMinute) {
+    chatRate.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  chatRate.set(key, recent);
+  return false;
+}
+
+/** 陪聊路由：直连模型，不进会话、不带工具。 */
+async function handleChat(peer, text, messageId, instance, config) {
+  if (chatRateLimited(peer, config)) {
+    try {
+      await instance.reply(peer, messageId, '你发得太快了，歇口气再聊。');
+    } catch (e) {
+      /* 忽略 */
+    }
+    return;
+  }
+  let out = '';
+  try {
+    out = await chat.reply({ hostCall: rpc.hostCall, peer, text, config });
+  } catch (e) {
+    const detail = String((e && e.message) || e);
+    store.log('陪聊失败：' + detail);
+    try {
+      await instance.reply(peer, messageId, '这条没回上来：' + detail);
+    } catch (err) {
+      /* 忽略 */
+    }
+    return;
+  }
+  if (!out) {
+    try {
+      await instance.reply(peer, messageId, '（没憋出话来，再说一次？）');
+    } catch (e) {
+      /* 忽略 */
+    }
+    return;
+  }
+  const chunks = bridge.splitReply(out, config.maxReplyChars);
+  for (let i = 0; i < chunks.length; i += 1) {
+    try {
+      if (i === 0) await instance.reply(peer, messageId, chunks[i]);
+      else await instance.push(peer, chunks[i]);
+    } catch (e) {
+      try {
+        await instance.push(peer, chunks[i]);
+      } catch (err) {
+        store.log('陪聊回复下发失败：' + String((err && err.message) || err));
+      }
+    }
+  }
+}
+
 /** QQ 内的控制命令，返回 true 表示已处理、不再进 agent。 */
 async function handleCommand(text, peer, messageId, instance) {
   const name = text.slice(1).split(/\s+/)[0].toLowerCase();
@@ -199,14 +263,69 @@ async function handleCommand(text, peer, messageId, instance) {
   if (['help', '?', '帮助', '命令'].indexOf(name) >= 0) {
     await say([
       '可用命令：',
+      '/persona 换人格，/persona custom 自定义口吻',
+      '/chat on|off 开关陪聊',
+      '/clear 清掉这边的聊天记忆',
+      '/agent 任务内容（例：/agent 看下今天改了哪些文件）',
       '/new 开新对话（旧会话留在应用里）',
       '/stop 中断当前这轮并清空排队',
       '/status 看会话、状态与当前模型',
       '/model 列出模型，回数字切换',
       '/approve 放行待审批的工具，/deny 拒绝',
       '/help 看这份列表',
-      '直接发文字就是提任务；发图片会先识图再执行。',
+      '直接发文字就是聊天；发图片会先识图。',
     ].join('\n'));
+    return true;
+  }
+  if (['persona', '人格', '口吻'].indexOf(name) >= 0) {
+    const rest = text.slice(1).split(/\s+/).slice(1).join(' ').trim();
+    const list = persona.listPersonas();
+    const current = store.readConfig().persona;
+    if (!rest) {
+      const lines = ['换人格：/persona 编号', ''];
+      list.forEach((item, index) => {
+        lines.push((index + 1) + '. ' + item.label + (item.id === current ? '（当前）' : '') + ' — ' + item.desc);
+      });
+      lines.push('', '自定义：/persona custom 你想让我怎么说话');
+      await say(lines.join('\n'));
+      return true;
+    }
+    if (/^\d{1,2}$/.test(rest)) {
+      const item = list[Number(rest) - 1];
+      if (!item) {
+        await say('没有第 ' + rest + ' 个，发 /persona 看列表。');
+        return true;
+      }
+      store.writeConfig({ persona: item.id });
+      await say('好，换成「' + item.label + '」了。');
+      return true;
+    }
+    if (/^custom\b/i.test(rest)) {
+      const custom = rest.replace(/^custom\s*/i, '').trim();
+      if (!custom) {
+        await say('用法：/persona custom 说话风格描述');
+        return true;
+      }
+      store.writeConfig({ persona: 'custom', personaCustom: custom });
+      await say('记下了，后面按这个口吻说。');
+      return true;
+    }
+    store.writeConfig({ persona: 'custom', personaCustom: rest });
+    await say('记下了，后面按这个口吻说。');
+    return true;
+  }
+  if (['chat', '陪聊'].indexOf(name) >= 0) {
+    const rest = text.slice(1).split(/\s+/)[1] || '';
+    const next = /^(on|开|1)$/i.test(rest) ? true : (/^(off|关|0)$/i.test(rest) ? false : !store.readConfig().chatMode);
+    store.writeConfig({ chatMode: next });
+    await say(next
+      ? '陪聊已开：直接发消息就是聊天，跑任务用 /agent。'
+      : '陪聊已关：消息会进 Agent 会话执行任务。');
+    return true;
+  }
+  if (['clear', '清空', '忘记'].indexOf(name) >= 0) {
+    chat.clear(peer);
+    await say('这边的聊天记忆清掉了，从头开始。');
     return true;
   }
   if (['new', 'reset', '新对话', '重开'].indexOf(name) >= 0) {
@@ -359,7 +478,10 @@ async function onIncoming(event, instance, config) {
     store.log('插件已停用，忽略来自 ' + bridge.peerKey(peer) + ' 的消息');
     return;
   }
-  if (!bridge.isAllowed(peer, config)) {
+  const whitelisted = bridge.isAllowed(peer, config);
+  // 陪聊模式默认放开私聊：不动用工具，聊错了最多浪费一点 token，门槛低才有人用。
+  const chatOpen = config.chatMode && config.allowAllC2C && peer.kind !== 'group';
+  if (!whitelisted && !chatOpen) {
     store.log('非白名单来源，忽略：' + bridge.peerKey(peer) + (peer.memberId ? '（成员 ' + peer.memberId + '）' : ''));
     try {
       await instance.reply(peer, messageId, peer.kind === 'group'
@@ -381,7 +503,59 @@ async function onIncoming(event, instance, config) {
     if (handled) return;
   }
   if (images && images.length) {
+    if (!whitelisted) {
+      try {
+        await instance.reply(peer, messageId, '发图要先进白名单：让主人在插件设置里加上你的 openid。');
+      } catch (e) {
+        /* 忽略 */
+      }
+      return;
+    }
     await handleVision(event, instance, config);
+    return;
+  }
+  // 陪聊模式：默认聊天，需要跑任务时用 /agent 或 /task 前缀。
+  const body = text.trim();
+  if (whitelisted && /^\/(agent|task|干活|任务)\b/i.test(body)) {
+    const task = body.replace(/^\/[^\s]+\s*/, '').trim();
+    if (!task) {
+      try {
+        await instance.reply(peer, messageId, '用法：/agent 要干什么，例如 /agent 看下今天改了哪些文件');
+      } catch (e) {
+        /* 忽略 */
+      }
+      return;
+    }
+    const taskResult = await bridge.handleMessage(peer, task, messageId, config, {
+      notice: async (body) => {
+        try {
+          await instance.reply(peer, messageId, body);
+        } catch (e) {
+          /* 忽略 */
+        }
+      },
+    });
+    if (taskResult && taskResult.ok) {
+      for (const chunk of bridge.splitReply(taskResult.text, config.maxReplyChars)) {
+        try {
+          await instance.reply(peer, messageId, chunk);
+        } catch (e) {
+          store.log('任务回复下发失败：' + String((e && e.message) || e));
+        }
+      }
+      bridge.markPushed(taskResult.sessionId, taskResult.replyId, taskResult.text);
+    } else if (taskResult && taskResult.empty) {
+      try {
+        await instance.reply(peer, messageId, '这一轮没产出内容，可以再试一次。');
+      } catch (e) {
+        /* 忽略 */
+      }
+    }
+    return;
+  }
+  if (config.chatMode && !whitelisted) {
+    // 非白名单只允许聊天，不允许驱动工具。
+    await handleChat(peer, body, messageId, instance, config);
     return;
   }
   const picked = text.trim();
@@ -392,6 +566,12 @@ async function onIncoming(event, instance, config) {
       const item = choice.items[index];
       if (!item) {
         await instance.reply(peer, messageId, '没有第 ' + picked + ' 项，发 /model 重新看列表。');
+        return;
+      }
+      if (config.chatMode) {
+        store.writeConfig({ chatProviderId: item.providerId, chatModel: item.model });
+        modelChoices.delete(bridge.peerKey(peer));
+        await instance.reply(peer, messageId, '陪聊已切到 ' + item.providerName + ' / ' + item.model);
         return;
       }
       const sessionId = bridge.currentSession(peer);
@@ -419,6 +599,11 @@ async function onIncoming(event, instance, config) {
     }
   }
   store.log('收到 ' + bridge.peerKey(peer) + '：' + text.slice(0, 60));
+  if (config.chatMode) {
+    // 默认陪聊；要跑任务用 /agent。白名单用户也走这条，避免每句都起一轮 agent。
+    await handleChat(peer, picked, messageId, instance, config);
+    return;
+  }
   const pending = bridge.handleMessage(peer, text, messageId, config, {
     notice: async (body) => {
       try {
@@ -744,6 +929,12 @@ const handlers = {
     if (args.autoApproveTools !== undefined) patch.autoApproveTools = Boolean(args.autoApproveTools);
     if (args.fallbackPush !== undefined) patch.fallbackPush = Boolean(args.fallbackPush);
     if (args.approvalNotify !== undefined) patch.approvalNotify = Boolean(args.approvalNotify);
+    if (args.chatMode !== undefined) patch.chatMode = Boolean(args.chatMode);
+    if (args.allowAllC2C !== undefined) patch.allowAllC2C = Boolean(args.allowAllC2C);
+    if (args.persona !== undefined) patch.persona = String(args.persona || 'dafeiyu');
+    if (args.personaCustom !== undefined) patch.personaCustom = String(args.personaCustom || '');
+    if (args.chatTurns !== undefined) patch.chatTurns = Number(args.chatTurns);
+    if (args.chatPerMinute !== undefined) patch.chatPerMinute = Number(args.chatPerMinute);
     if (args.maxReplyChars !== undefined) patch.maxReplyChars = Number(args.maxReplyChars);
     if (args.runTimeoutMs !== undefined) patch.runTimeoutMs = Number(args.runTimeoutMs);
     store.writeConfig(patch);

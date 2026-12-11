@@ -105,6 +105,32 @@
 </div>
 
 <div class="card">
+  <h2>陪聊</h2>
+  <div class="switch">
+    <span>陪聊模式<small>直接和模型聊天，一句一句回，不起工具循环；关掉后消息进 Agent 执行任务</small></span>
+    <input type="checkbox" id="chatMode" style="width:auto">
+  </div>
+  <div class="switch">
+    <span>放开所有私聊来源<small class="warn">不开白名单也能聊（群里仍然只认白名单，且不能跑任务）</small></span>
+    <input type="checkbox" id="allowAllC2C" style="width:auto">
+  </div>
+  <label>人格</label>
+  <select id="persona">
+    <option value="dafeiyu">大肥鱼（唠嗑、爱自嘲）</option>
+    <option value="warm">温柔（树洞）</option>
+    <option value="sharp">毒舌（只损事不损人）</option>
+    <option value="assistant">助手（干净利落）</option>
+    <option value="custom">自定义</option>
+  </select>
+  <label>自定义口吻（可空；选「自定义」时必填）</label>
+  <textarea id="personaCustom" rows="3" placeholder="例如：说话像东北大哥，句子短，爱用“整”这个字"></textarea>
+  <label>带进上下文的历史轮数</label>
+  <input id="chatTurns" type="number" min="0" max="24" step="2">
+  <label>每人每分钟最多几条</label>
+  <input id="chatPerMinute" type="number" min="1" max="60" step="1">
+</div>
+
+<div class="card">
   <h2>运行</h2>
   <div class="switch">
     <span>任务跑完自动回传<small>超时、进程被回收或宿主重启时也能把结果发回 QQ</small></span>
@@ -182,6 +208,12 @@
     $('allowAll').checked = !!data.allowAll;
     $('sandbox').checked = !!data.sandbox;
     $('autoApproveTools').checked = !!data.autoApproveTools;
+    $('chatMode').checked = data.chatMode !== false;
+    $('allowAllC2C').checked = data.allowAllC2C !== false;
+    $('persona').value = data.persona || 'dafeiyu';
+    $('personaCustom').value = data.personaCustom || '';
+    $('chatTurns').value = data.chatTurns == null ? 12 : data.chatTurns;
+    $('chatPerMinute').value = data.chatPerMinute || 8;
     $('fallbackPush').checked = data.fallbackPush !== false;
     $('approvalNotify').checked = data.approvalNotify !== false;
     $('allowUsers').value = (data.allowUsers || []).join('\n');
@@ -207,6 +239,12 @@
       allowAll: $('allowAll').checked,
       sandbox: $('sandbox').checked,
       autoApproveTools: $('autoApproveTools').checked,
+      chatMode: $('chatMode').checked,
+      allowAllC2C: $('allowAllC2C').checked,
+      persona: $('persona').value,
+      personaCustom: $('personaCustom').value,
+      chatTurns: Number($('chatTurns').value) || 0,
+      chatPerMinute: Number($('chatPerMinute').value) || 8,
       fallbackPush: $('fallbackPush').checked,
       approvalNotify: $('approvalNotify').checked,
       allowUsers: $('allowUsers').value,

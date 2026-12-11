@@ -31,6 +31,21 @@ const DEFAULT_CONFIG = {
   fallbackPush: true,
   /** 有工具在等审批时提醒 QQ 那头，不用一直守着应用。 */
   approvalNotify: true,
+  /** 陪聊模式：私聊直接和模型聊天，不走 Agent 工具循环。 */
+  chatMode: true,
+  /** 陪聊人格预设 id（见 lib/persona.js）。 */
+  persona: 'dafeiyu',
+  /** 追加到人格后面的自写口吻。 */
+  personaCustom: '',
+  /** 带进上下文的历史轮数。 */
+  chatTurns: 12,
+  /** 指定陪聊用的供应商 / 模型，留空取第一个可用模型。 */
+  chatProviderId: '',
+  chatModel: '',
+  /** 陪聊模式下放开所有私聊来源（不放开群）。 */
+  allowAllC2C: true,
+  /** 每人对端每分钟最多几条，防刷。 */
+  chatPerMinute: 8,
 };
 
 const DEFAULT_STATE = {
@@ -68,6 +83,10 @@ function readConfig() {
   merged.maxReplyChars = clampNumber(merged.maxReplyChars, 200, 2000, DEFAULT_CONFIG.maxReplyChars);
   merged.groupReplyMode = merged.groupReplyMode === 'auto' ? 'auto' : 'at';
   merged.fallbackPush = merged.fallbackPush !== false;
+  merged.chatMode = merged.chatMode !== false;
+  merged.allowAllC2C = merged.allowAllC2C !== false;
+  merged.chatTurns = clampNumber(merged.chatTurns, 0, 24, DEFAULT_CONFIG.chatTurns);
+  merged.chatPerMinute = clampNumber(merged.chatPerMinute, 1, 60, DEFAULT_CONFIG.chatPerMinute);
   merged.approvalNotify = merged.approvalNotify !== false;
   return merged;
 }

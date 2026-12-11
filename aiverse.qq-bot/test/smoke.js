@@ -89,3 +89,23 @@ assert.strictEqual(store.readConfig().approvalNotify, true);
 const off = store.writeConfig({ fallbackPush: false, approvalNotify: false });
 assert.strictEqual(off.fallbackPush, false);
 assert.strictEqual(off.approvalNotify, false);
+
+// 人格预设：四个内置 + 自定义，都要带上同一段底线说明
+const persona = require('../lib/persona');
+const list = persona.listPersonas();
+assert.ok(list.length >= 4);
+assert.ok(list.some((item) => item.id === 'dafeiyu'));
+const sys = persona.buildSystemPrompt({ persona: 'dafeiyu' });
+assert.ok(sys.indexOf('大肥鱼') >= 0);
+assert.ok(sys.indexOf('通用底线') >= 0);
+const custom = persona.buildSystemPrompt({ persona: 'custom', personaCustom: '像东北大哥' });
+assert.ok(custom.indexOf('东北大哥') >= 0);
+const fallback = persona.buildSystemPrompt({ persona: '不存在的' });
+assert.ok(fallback.indexOf('大肥鱼') >= 0);
+
+// 陪聊历史：追加、按轮数截断、清空
+const chat = require('../lib/chat');
+const testPeer = { kind: 'c2c', id: 'chat-test' };
+chat.clear(testPeer);
+assert.deepStrictEqual(chat.messagesOf(testPeer, 12), []);
+chat.reply;  // 只测纯函数部分
