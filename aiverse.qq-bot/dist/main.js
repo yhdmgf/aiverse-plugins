@@ -335,7 +335,11 @@ async function handleCommand(text, peer, messageId, instance) {
   }
   if (['clear', '清空', '忘记'].indexOf(name) >= 0) {
     chat.clear(peer);
-    await say('这边的聊天记忆清掉了，从头开始。');
+    // 会话引擎下记忆在宿主会话里，清掉绑定让下一条开新会话，旧会话仍留在应用里可查。
+    const old = store.readConfig().chatEngine === 'model' ? '' : bridge.resetPeer(peer);
+    await say(old
+      ? '记忆清掉了，下一条开新会话；旧会话还留在应用里。'
+      : '这边的聊天记忆清掉了，从头开始。');
     return true;
   }
   if (['new', 'reset', '新对话', '重开'].indexOf(name) >= 0) {
