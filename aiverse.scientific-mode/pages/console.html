@@ -49,8 +49,8 @@
   <section class="aicode-card card">
     <h2>部署位置</h2>
     <div class="row">
-      <label><input type="radio" name="scope" value="global" checked> 全局（<code>~/.aiverse/prompts.custom/</code>）</label>
-      <label><input type="radio" name="scope" value="project"> 当前项目（<code>&lt;工作区&gt;/.aiverse/prompts.custom/</code>）</label>
+      <label><input type="radio" name="scope" value="global" checked> 全局（<code id="globalDirLabel">~/.aiverse/prompts.custom/</code>）</label>
+      <label><input type="radio" name="scope" value="project"> 当前项目（<code id="projectDirLabel">&lt;工作区&gt;/.aiverse/prompts.custom/</code>）</label>
     </div>
     <div class="row" style="margin-top:10px">
       <label>片段编号 <input type="number" id="frag-num" value="90" min="0" max="999"></label>
@@ -266,6 +266,27 @@
     if (!appDirCache[base]) appDirCache[base] = await pickAppDir(base);
     return joinPath(base, appDirCache[base], 'prompts.custom');
   }
+  function appDirOf(dir) {
+    var parts = String(dir).split('/');
+    for (var i = parts.length - 1; i > 0; i--) {
+      if (parts[i] === 'prompts.custom') return parts[i - 1] || '.aiverse';
+    }
+    return '.aiverse';
+  }
+  async function renderDirLabels() {
+    var gLabel = document.getElementById('globalDirLabel');
+    var pLabel = document.getElementById('projectDirLabel');
+    try {
+      var home = await resolveHome();
+      var gDir = await customDir(home);
+      if (gLabel) gLabel.textContent = '~/' + appDirOf(gDir) + '/prompts.custom/';
+    } catch (e) { /* 全局目录探测失败保留默认文案 */ }
+    try {
+      var ws = await resolveWorkspace();
+      var pDir = await customDir(ws);
+      if (pLabel) pLabel.textContent = '<工作区>/' + appDirOf(pDir) + '/prompts.custom/';
+    } catch (e) { /* 项目目录探测失败保留默认文案 */ }
+  }
   async function targetPath() {
     var home = await resolveHome();
     var file = fragmentFile();
@@ -352,6 +373,7 @@
   }
   async function inspect() {
     try {
+      await renderDirLabels();
       var t = await targetPath();
       pathEl.textContent = '目标文件：' + t.file;
       await resolveDoc();
