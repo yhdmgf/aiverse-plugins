@@ -27,6 +27,10 @@ const DEFAULT_CONFIG = {
   maxReplyChars: 900,
   /** 是否把工具审批自动放行（危险：等于把手机权限交给 QQ 里的人）。 */
   autoApproveTools: false,
+  /** 一轮跑完把结果回传 QQ，兜住超时、进程被回收、宿主重启后丢回复的情况。 */
+  fallbackPush: true,
+  /** 有工具在等审批时提醒 QQ 那头，不用一直守着应用。 */
+  approvalNotify: true,
 };
 
 const DEFAULT_STATE = {
@@ -63,6 +67,8 @@ function readConfig() {
   merged.runTimeoutMs = clampNumber(merged.runTimeoutMs, 30000, 240000, DEFAULT_CONFIG.runTimeoutMs);
   merged.maxReplyChars = clampNumber(merged.maxReplyChars, 200, 2000, DEFAULT_CONFIG.maxReplyChars);
   merged.groupReplyMode = merged.groupReplyMode === 'auto' ? 'auto' : 'at';
+  merged.fallbackPush = merged.fallbackPush !== false;
+  merged.approvalNotify = merged.approvalNotify !== false;
   return merged;
 }
 

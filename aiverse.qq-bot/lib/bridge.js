@@ -83,20 +83,52 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** 从消息列表里取本轮最后一条助手正文；没有就返回空串。 */
-async function readAssistantReply(sessionId, since) {
+/** 最近一次已经发到 QQ 的消息 id，用于“补发”与正常回复的去重。 */
+const lastPushed = new Map();
+
+function markPushed(sessionId, messageId, text) {
+  if (!sessionId) return;
+  lastPushed.set(sessionId, { id: messageId || '', text: String(text || '') });
+}
+
+function lastPushedId(sessionId) {
+  const record = lastPushed.get(sessionId);
+  return (record && record.id) || '';
+}
+
+/** 正文级的去重键：宿主没给消息 id 时用它兜底。 */
+function lastPushedText(sessionId) {
+  const record = lastPushed.get(sessionId);
+  return (record && record.text) || '';
+}
+
+/**
+ * 从消息列表里取本轮最后一条助手消息（正文 + id）。
+ * 带上 id 是为了让兜底补发能判断“这条已经发过了”，不至于重复刷屏。
+ */
+async function readLastReply(sessionId, since) {
   const list = await hostCall('host.chat.listMessages', { sessionId, limit: 60 });
   const messages = (list && list.messages) || [];
-  let reply = '';
+  let found = null;
   for (const message of messages) {
     if (message.role !== 'assistant') continue;
     if (!message.content || !String(message.content).trim()) continue;
     // 自动压缩 / 上下文摘要不是本轮回答，跳过，避免把摘要当成回复发到 QQ。
     if (message.isCompactionMarker || message.isContextSummary || message.isCompacted) continue;
     if (typeof message.timestamp === 'number' && message.timestamp < since - 1000) continue;
-    reply = message.content;
+    found = {
+      id: String(message.id || message.messageId || ''),
+      text: String(message.content),
+      timestamp: typeof message.timestamp === 'number' ? message.timestamp : 0,
+    };
   }
-  return reply;
+  return found;
+}
+
+/** 只要正文的老接口，内部复用 readLastReply。 */
+async function readAssistantReply(sessionId, since) {
+  const reply = await readLastReply(sessionId, since);
+  return reply ? reply.text : '';
 }
 
 /** 等 agent 跑完后取最后一条助手正文；期间按需自动放行工具审批。 */
@@ -108,7 +140,7 @@ async function collectReply(sessionId, since, config, shouldStop, notice, peer) 
   // run 结束但正文还没落库、或 submit 后 run 尚未起来时的空转保护：连续 45 拍仍无正文即放弃。
   let idleMisses = 0;
   while (Date.now() < deadline) {
-    if (shouldStop && shouldStop()) return '';
+    if (shouldStop && shouldStop()) return null;
     const waited = await hostCall('host.chat.waitForRun', {
       sessionId,
       timeoutMs: Math.min(15000, Math.max(2000, deadline - Date.now())),
@@ -134,8 +166,8 @@ async function collectReply(sessionId, since, config, shouldStop, notice, peer) 
     } catch (e) {
       /* 审批查询失败不影响主流程 */
     }
-    const reply = await readAssistantReply(sessionId, since);
-    if (reply) return reply;
+    const reply = await readLastReply(sessionId, since);
+    if (reply && reply.text) return reply;
     const running = !!(waited && (waited.timedOut === true || (waited.run && waited.run.running === true)));
     if (running) {
       idleMisses = 0;
@@ -144,10 +176,10 @@ async function collectReply(sessionId, since, config, shouldStop, notice, peer) 
     // 空闲但没读到正文：可能是 submit 还没把 run 拉起来，也可能是终态消息尚未落库。
     // 原先这里 15 秒后直接返回空，长任务会把“应用里已经出的回复”丢掉。
     idleMisses += 1;
-    if (idleMisses > 45) return '';
+    if (idleMisses > 45) return null;
     await sleep(1000);
   }
-  return '';
+  return null;
 }
 
 async function handleOne(job) {
@@ -158,10 +190,10 @@ async function handleOne(job) {
   await hostCall('host.chat.sendMessage', { sessionId, text });
   const reply = await collectReply(sessionId, since, config, () => job.cancelled, job.notice, peer);
   touch(key);
-  if (!reply) {
+  if (!reply || !reply.text) {
     return { ok: false, empty: true, sessionId, messageId };
   }
-  return { ok: true, sessionId, messageId, text: reply };
+  return { ok: true, sessionId, messageId, text: reply.text, replyId: reply.id };
 }
 
 /**
@@ -258,6 +290,19 @@ function splitReply(text, limit) {
 }
 
 
+/** 按会话 id 反查对端；补发与审批提示要用。 */
+function peerForSession(sessionId) {
+  if (!sessionId) return null;
+  const state = store.readState();
+  for (const key of Object.keys(state.peers)) {
+    const record = state.peers[key];
+    if (record && record.sessionId === sessionId) {
+      return { kind: record.kind === 'group' ? 'group' : 'c2c', id: record.peerId, name: record.name || '' };
+    }
+  }
+  return null;
+}
+
 /** 当前对端绑定的会话 id（没有则空串）。 */
 function currentSession(peer) {
   const state = store.readState();
@@ -280,4 +325,21 @@ function resetPeer(peer) {
   return old.sessionId;
 }
 
-module.exports = { handleMessage, cancelPeer, splitReply, toPlain, peerKey, ensureSession, isAllowed, currentSession, resetPeer, collectReply, readAssistantReply };
+module.exports = {
+  handleMessage,
+  cancelPeer,
+  splitReply,
+  toPlain,
+  peerKey,
+  ensureSession,
+  isAllowed,
+  currentSession,
+  resetPeer,
+  collectReply,
+  readAssistantReply,
+  readLastReply,
+  markPushed,
+  lastPushedId,
+  lastPushedText,
+  peerForSession,
+};

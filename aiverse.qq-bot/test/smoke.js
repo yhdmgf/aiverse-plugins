@@ -67,3 +67,25 @@ assert.strictEqual(bridge.toPlain('用 a*b 表示乘法'), '用 a*b 表示乘法
 assert.strictEqual(bridge.toPlain('这是 *斜体* 文本'), '这是 斜体 文本');
 
 console.log('smoke ok');
+
+// 会话反查对端：兜底补发与审批提示都靠它
+const st2 = store.readState();
+st2.peers['group:g9'] = { sessionId: 's-group', kind: 'group', peerId: 'g9', name: '测试群' };
+store.writeState(st2);
+const found = bridge.peerForSession('s-group');
+assert.strictEqual(found.kind, 'group');
+assert.strictEqual(found.id, 'g9');
+assert.strictEqual(bridge.peerForSession('没有这个会话'), null);
+
+// 已推送记录：按消息 id + 正文双键去重
+bridge.markPushed('s-group', 'msg-1', '结果正文');
+assert.strictEqual(bridge.lastPushedId('s-group'), 'msg-1');
+assert.strictEqual(bridge.lastPushedText('s-group'), '结果正文');
+assert.strictEqual(bridge.lastPushedId('s-none'), '');
+
+// 两个新配置项默认开启，显式关掉也要生效
+assert.strictEqual(store.readConfig().fallbackPush, true);
+assert.strictEqual(store.readConfig().approvalNotify, true);
+const off = store.writeConfig({ fallbackPush: false, approvalNotify: false });
+assert.strictEqual(off.fallbackPush, false);
+assert.strictEqual(off.approvalNotify, false);

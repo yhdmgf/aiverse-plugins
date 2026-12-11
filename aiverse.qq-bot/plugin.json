@@ -1,7 +1,7 @@
 {
   "id": "aiverse.qq-bot",
   "manifestVersion": 1,
-  "version": "0.2.3",
+  "version": "0.3.0",
   "publisher": "aiverse",
   "license": "MIT",
   "icon": "message-circle",
@@ -14,7 +14,7 @@
   },
   "description": {
     "default": "Bridge Tencent's official QQ bot channel to AiVerse sessions: one independent session per QQ private chat or group. Supports QR-code binding, image send/receive and vision description.",
-    "zh-CN": "把腾讯官方 QQ 机器人接到 AiVerse：每个私聊或群对应独立会话，支持扫码绑定、图片收发与识图描述。可在 q.qq.com 扫码连接，也可直接填 AppID / AppSecret。"
+    "zh-CN": "把腾讯官方 QQ 机器人接到 AiVerse：每个私聊或群对应独立会话，支持扫码绑定、图片收发与识图描述，任务跑完会把结果补发回 QQ，有工具等审批时先在 QQ 提醒。可在 q.qq.com 扫码连接，也可直接填 AppID / AppSecret。"
   },
   "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "runtime": {
@@ -24,11 +24,35 @@
   },
   "contributes": {
     "configPage": "pages/config.html",
+    "uiEntries": [
+      {
+        "id": "console",
+        "title": {
+          "default": "QQ Bot",
+          "zh-CN": "QQ 机器人",
+          "en": "QQ Bot"
+        },
+        "slot": "drawer.footer",
+        "page": "pages/config.html",
+        "icon": "message-circle"
+      }
+    ],
     "hooks": [
       {
         "id": "boot",
         "event": "app.started",
         "handler": "hooks.boot"
+      },
+      {
+        "id": "run-finished",
+        "event": "agent.run.finished",
+        "handler": "hooks.runFinished"
+      },
+      {
+        "id": "review-permission",
+        "event": "agent.permission.review",
+        "handler": "hooks.reviewPermission",
+        "mode": "review"
       }
     ],
     "tools": [
@@ -73,6 +97,12 @@
     },
     "modelAccess": {
       "purpose": "把 QQ 消息送进 AiVerse 会话并调用已配置的模型生成回复，/model 时读取供应商与模型列表"
-    }
+    },
+    "skills": [
+      {
+        "id": "usage",
+        "file": "skills/usage/SKILL.md"
+      }
+    ]
   }
 }

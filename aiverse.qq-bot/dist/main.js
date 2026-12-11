@@ -196,6 +196,19 @@ async function handleCommand(text, peer, messageId, instance) {
     }
   };
 
+  if (['help', '?', '帮助', '命令'].indexOf(name) >= 0) {
+    await say([
+      '可用命令：',
+      '/new 开新对话（旧会话留在应用里）',
+      '/stop 中断当前这轮并清空排队',
+      '/status 看会话、状态与当前模型',
+      '/model 列出模型，回数字切换',
+      '/approve 放行待审批的工具，/deny 拒绝',
+      '/help 看这份列表',
+      '直接发文字就是提任务；发图片会先识图再执行。',
+    ].join('\n'));
+    return true;
+  }
   if (['new', 'reset', '新对话', '重开'].indexOf(name) >= 0) {
     bridge.cancelPeer(peer);
     const old = bridge.resetPeer(peer);
@@ -449,6 +462,7 @@ async function onIncoming(event, instance, config) {
               store.log('超时后补发失败：' + String((e && e.message) || e));
             }
           }
+          bridge.markPushed(later.sessionId, later.replyId, later.text);
         })
         .catch((e) => store.log('超时后补发任务异常：' + String((e && e.message) || e)));
       return;
@@ -483,6 +497,7 @@ async function onIncoming(event, instance, config) {
       }
     }
   }
+  bridge.markPushed(result.sessionId, result.replyId, result.text);
 }
 
 async function reconnectIfReady() {
@@ -600,7 +615,108 @@ async function boot() {
   await autoStart('boot');
 }
 
+
+/** 已提示过的审批 requestId，避免同一笔审批反复刷屏。 */
+const notifiedApprovals = new Map();
+
+function onlineClient() {
+  return client && client.status === 'online' ? client : null;
+}
+
+async function pushChunks(instance, peer, text, config, tag) {
+  for (const chunk of bridge.splitReply(text, config.maxReplyChars)) {
+    try {
+      await instance.push(peer, chunk);
+    } catch (e) {
+      store.log(tag + '失败：' + String((e && e.message) || e));
+    }
+  }
+}
+
+/**
+ * 一轮跑完后的兜底回传。
+ *
+ * 正常链路是「收消息 → 等 run → 回发」，但被动回复窗口只有 5 分钟、进程被回收或
+ * 宿主重启时那条 promise 会丢，QQ 那头就永远收不到结果。这里以本轮最后一条助手消息为准，
+ * 用消息 id / 正文去重，已经把结果发过的不再重复发。
+ */
+async function pushFinishedRun(payload) {
+  try {
+    if (!payload || payload.scope !== 'main' || !payload.sessionId) return;
+    const config = store.readConfig();
+    if (!config.enabled || !config.fallbackPush) return;
+    const peer = bridge.peerForSession(payload.sessionId);
+    if (!peer || !bridge.isAllowed(peer, config)) return;
+    const instance = onlineClient();
+    if (!instance) return;
+    // 消息落库一般比事件晚一拍，等一下再读，避免读到上一轮。
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const reply = await bridge.readLastReply(payload.sessionId, Date.now() - 30 * 60 * 1000);
+    if (!reply || !reply.text) return;
+    if (reply.id && reply.id === bridge.lastPushedId(payload.sessionId)) return;
+    if (reply.text === bridge.lastPushedText(payload.sessionId)) return;
+    if (payload.status && payload.status !== 'success') {
+      const label = payload.status === 'cancelled' ? '这轮被中断了' : '这轮跑失败了';
+      const bang = payload.errorCode ? '（' + payload.errorCode + '）' : '';
+      await pushChunks(instance, peer, label + bang + '\n' + reply.text, config, '失败回传');
+    } else {
+      await pushChunks(instance, peer, reply.text, config, '兜底回传');
+    }
+    bridge.markPushed(payload.sessionId, reply.id, reply.text);
+    store.log('兜底回传成功：' + bridge.peerKey(peer) + ' ' + payload.status);
+  } catch (e) {
+    store.log('兜底回传异常：' + String((e && e.message) || e));
+  }
+}
+
+/**
+ * 工具审批进入待处理时提醒 QQ 那头。
+ *
+ * 只做提醒，不替用户做决定：真正的放行仍在应用里点，或在 QQ 里发 /approve、/deny。
+ */
+async function notifyApproval(payload) {
+  try {
+    if (!payload || !payload.sessionId) return;
+    const config = store.readConfig();
+    if (!config.enabled || !config.approvalNotify) return;
+    const peer = bridge.peerForSession(payload.sessionId);
+    if (!peer || !bridge.isAllowed(peer, config)) return;
+    const key = String(payload.callId || '') || payload.sessionId + ':' + String(payload.toolName || '');
+    if (notifiedApprovals.has(key)) return;
+    notifiedApprovals.set(key, Date.now());
+    if (notifiedApprovals.size > 200) {
+      const oldest = notifiedApprovals.keys().next();
+      if (!oldest.done) notifiedApprovals.delete(oldest.value);
+    }
+    const instance = onlineClient();
+    if (!instance) return;
+    const toolName = String(payload.toolName || '工具');
+    await pushChunks(
+      instance,
+      peer,
+      '等你审批：' + toolName + '\n回复 /approve 放行，/deny 拒绝。',
+      config,
+      '审批提醒'
+    );
+    store.log('已提醒 QQ 审批：' + toolName + ' ' + bridge.peerKey(peer));
+  } catch (e) {
+    store.log('审批提醒异常：' + String((e && e.message) || e));
+  }
+}
+
 const handlers = {
+  'hooks.runFinished': async (payload) => {
+    // 不阻塞宿主：回传在后台跑，钩子立即返回。
+    void pushFinishedRun(payload);
+    return { ok: true };
+  },
+
+  'hooks.reviewPermission': async (payload) => {
+    // 只做提醒，不替用户决定：始终 pass，应用里的确认弹窗照常出现。
+    void notifyApproval(payload);
+    return { decision: 'pass' };
+  },
+
   'hooks.boot': async () => {
     // 宿主启动完成后稍等一会再连，避开启动阶段的资源竞争。
     setTimeout(() => {
@@ -626,6 +742,8 @@ const handlers = {
     if (args.allowGroupMembers !== undefined) patch.allowGroupMembers = store.normalizeList(args.allowGroupMembers);
     if (args.groupReplyMode !== undefined) patch.groupReplyMode = args.groupReplyMode;
     if (args.autoApproveTools !== undefined) patch.autoApproveTools = Boolean(args.autoApproveTools);
+    if (args.fallbackPush !== undefined) patch.fallbackPush = Boolean(args.fallbackPush);
+    if (args.approvalNotify !== undefined) patch.approvalNotify = Boolean(args.approvalNotify);
     if (args.maxReplyChars !== undefined) patch.maxReplyChars = Number(args.maxReplyChars);
     if (args.runTimeoutMs !== undefined) patch.runTimeoutMs = Number(args.runTimeoutMs);
     store.writeConfig(patch);

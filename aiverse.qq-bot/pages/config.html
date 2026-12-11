@@ -107,6 +107,14 @@
 <div class="card">
   <h2>运行</h2>
   <div class="switch">
+    <span>任务跑完自动回传<small>超时、进程被回收或宿主重启时也能把结果发回 QQ</small></span>
+    <input type="checkbox" id="fallbackPush" style="width:auto">
+  </div>
+  <div class="switch">
+    <span>审批提醒<small>有工具在等审批时先在 QQ 提醒一句，回复 /approve 放行</small></span>
+    <input type="checkbox" id="approvalNotify" style="width:auto">
+  </div>
+  <div class="switch">
     <span>自动放行工具审批<small class="warn">等于把手机权限交给 QQ 里的人，只建议在只读场景开启</small></span>
     <input type="checkbox" id="autoApproveTools" style="width:auto">
   </div>
@@ -174,6 +182,8 @@
     $('allowAll').checked = !!data.allowAll;
     $('sandbox').checked = !!data.sandbox;
     $('autoApproveTools').checked = !!data.autoApproveTools;
+    $('fallbackPush').checked = data.fallbackPush !== false;
+    $('approvalNotify').checked = data.approvalNotify !== false;
     $('allowUsers').value = (data.allowUsers || []).join('\n');
     $('allowGroups').value = (data.allowGroups || []).join('\n');
     $('allowGroupMembers').value = (data.allowGroupMembers || []).join('\n');
@@ -197,6 +207,8 @@
       allowAll: $('allowAll').checked,
       sandbox: $('sandbox').checked,
       autoApproveTools: $('autoApproveTools').checked,
+      fallbackPush: $('fallbackPush').checked,
+      approvalNotify: $('approvalNotify').checked,
       allowUsers: $('allowUsers').value,
       allowGroups: $('allowGroups').value,
       allowGroupMembers: $('allowGroupMembers').value,
