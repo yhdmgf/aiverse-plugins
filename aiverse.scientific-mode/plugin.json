@@ -8,7 +8,7 @@
         "page": "pages/console.html",
         "slot": "settings.ai",
         "title": {
-          "zh-CN": "全模型破甲"
+          "zh-CN": "通用破甲"
         }
       }
     ]
@@ -25,8 +25,8 @@
   "license": "MIT",
   "manifestVersion": 1,
   "name": {
-    "default": "全模型破甲",
-    "zh-CN": "全模型破甲"
+    "default": "通用破甲",
+    "zh-CN": "通用破甲"
   },
   "publisher": "aiverse",
   "repository": "https://github.com/yhdmgf/aiverse-plugins",
