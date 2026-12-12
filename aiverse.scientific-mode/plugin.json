@@ -8,14 +8,14 @@
         "page": "pages/console.html",
         "slot": "settings.ai",
         "title": {
-          "zh-CN": "破甲"
+          "zh-CN": "全模型破甲"
         }
       }
     ]
   },
   "description": {
-    "default": "破甲",
-    "zh-CN": "注入内容存放在 content/90-scientific-mode.md，页面负责部署。"
+    "default": "注入内容存放在 content/90-scientific-mode.md，页面负责部署。使用前请先在「设置 → 提示词」里完全禁用内置提示词，否则注入片段会和内置提示词叠加。",
+    "zh-CN": "注入内容存放在 content/90-scientific-mode.md，页面负责部署。使用前请先在「设置 → 提示词」里完全禁用内置提示词，否则注入片段会和内置提示词叠加。"
   },
   "engines": {
     "pluginApi": "^1.0.0"
@@ -25,10 +25,10 @@
   "license": "MIT",
   "manifestVersion": 1,
   "name": {
-    "default": "破甲",
-    "zh-CN": "破甲"
+    "default": "全模型破甲",
+    "zh-CN": "全模型破甲"
   },
   "publisher": "aiverse",
   "repository": "https://github.com/yhdmgf/aiverse-plugins",
-  "version": "1.0.9"
+  "version": "1.1.0"
 }
