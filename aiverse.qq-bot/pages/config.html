@@ -2,189 +2,638 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QQ 机器人</title>
 <script src="/__aicode/aicode.js"></script>
 <script src="qrcode.js"></script>
 <style>
-  :root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --sub:#6c6c70;
-          --line:#d8d8de; --accent:#0a84ff; --ok:#30a14e; --bad:#e5484d; --warn:#e08c00; }
+  :root {
+    color-scheme: light dark;
+    --paper: #f6f2ea;
+    --card: #fffdf8;
+    --sunk: #efe9de;
+    --ink: #241f19;
+    --muted: #7d7365;
+    --faint: #a79c8b;
+    --line: #e6ddcd;
+    --line-strong: #d5c9b4;
+    --accent: #e2552a;
+    --accent-ink: #fff7f2;
+    --accent-soft: rgba(226, 85, 42, .09);
+    --accent-line: rgba(226, 85, 42, .28);
+    --ok: #3d8a5c;
+    --ok-soft: rgba(61, 138, 92, .12);
+    --warn: #b8791a;
+    --warn-soft: rgba(184, 121, 26, .13);
+    --bad: #bd4038;
+    --bad-soft: rgba(189, 64, 56, .11);
+    --console: #221e19;
+    --console-ink: #ece3d5;
+    --shadow: 0 1px 1px rgba(46, 34, 20, .04), 0 12px 28px -18px rgba(46, 34, 20, .35);
+    --r-card: 20px;
+    --r-inner: 13px;
+  }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#000; --card:#1c1c1e; --text:#f2f2f7; --sub:#98989d; --line:#38383a; }
+    :root {
+      --paper: #12100e;
+      --card: #1c1916;
+      --sunk: #211d19;
+      --ink: #f4ece0;
+      --muted: #a2978a;
+      --faint: #7f766a;
+      --line: #2e2822;
+      --line-strong: #3d352c;
+      --accent: #ff7a4c;
+      --accent-ink: #2a1206;
+      --accent-soft: rgba(255, 122, 76, .12);
+      --accent-line: rgba(255, 122, 76, .32);
+      --ok: #5fbd85;
+      --ok-soft: rgba(95, 189, 133, .14);
+      --warn: #e0a53f;
+      --warn-soft: rgba(224, 165, 63, .15);
+      --bad: #f0776c;
+      --bad-soft: rgba(240, 119, 108, .13);
+      --console: #17140f;
+      --console-ink: #e5dbc9;
+      --shadow: 0 1px 1px rgba(0, 0, 0, .3), 0 16px 32px -20px rgba(0, 0, 0, .8);
+    }
   }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin:0; padding:14px 14px 40px; background:var(--bg); color:var(--text);
-         font:14px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
-  h1 { font-size:19px; margin:0 0 2px; }
-  h2 { font-size:14px; margin:0 0 10px; }
-  .sub { color:var(--sub); font-size:12.5px; }
-  .card { background:var(--card); border-radius:14px; padding:14px; margin-top:12px; }
-  label { display:block; font-size:12.5px; font-weight:600; margin:10px 0 5px; color:var(--sub); }
-  label:first-child { margin-top:0; }
-  input, select, textarea {
-    width:100%; padding:9px 11px; font-size:14px; font-family:inherit;
-    border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text);
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.55 -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
-  textarea { min-height:56px; resize:vertical; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
-  button { padding:9px 14px; font-size:13.5px; font-family:inherit; font-weight:600;
-    border:none; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; }
-  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-  button.danger { background:transparent; color:var(--bad); border:1px solid var(--bad); }
-  button:disabled { opacity:.45; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-  .row > button { flex:1 1 auto; }
-  .pill { display:inline-block; padding:1px 7px; border-radius:99px; font-size:11px; font-weight:600; }
-  .pill.ok { background:rgba(48,161,78,.15); color:var(--ok); }
-  .pill.bad { background:rgba(229,72,77,.15); color:var(--bad); }
-  .pill.warn { background:rgba(224,140,0,.15); color:var(--warn); }
-  .pill.off { background:rgba(120,120,128,.18); color:var(--sub); }
-  .switch { display:flex; align-items:center; justify-content:space-between; gap:10px;
-            padding:9px 0; border-bottom:1px solid var(--line); }
-  .switch:last-of-type { border-bottom:none; }
-  .switch span { font-size:13.5px; }
-  .switch small { display:block; color:var(--sub); font-size:11.5px; font-weight:400; }
-  pre { margin:9px 0 0; padding:9px; border-radius:9px; background:rgba(120,120,128,.10);
-        font-size:11.5px; line-height:1.5; max-height:220px; overflow:auto; white-space:pre-wrap; }
-  .hint { margin-top:6px; color:var(--sub); font-size:11.5px; }
-  .warn { color:var(--warn); }
+
+  .app { max-width: 720px; margin: 0 auto; padding: 18px 15px 24px; }
+
+  /* ---------- 头部 ---------- */
+  .topbar { display: flex; align-items: center; gap: 11px; margin-bottom: 15px; }
+  .mark {
+    width: 38px; height: 38px; flex: none; border-radius: 12px;
+    position: relative; overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--line);
+    box-shadow: 0 6px 14px -10px rgba(60, 42, 24, .55);
+  }
+  .mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .titles { min-width: 0; flex: 1; }
+  .titles h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: .2px; }
+  .titles p { margin: 1px 0 0; font-size: 11.5px; color: var(--muted); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    height: 26px; padding: 0 10px; border-radius: 99px;
+    font-size: 11.5px; font-weight: 600;
+    background: var(--sunk); color: var(--muted);
+  }
+  .chip::before {
+    content: ""; width: 6px; height: 6px; border-radius: 99px;
+    background: currentColor; opacity: .8;
+  }
+  .chip.online { background: var(--ok-soft); color: var(--ok); }
+  .chip.online::before { animation: pulse 2s ease-in-out infinite; }
+  .chip.wait { background: var(--warn-soft); color: var(--warn); }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); }
+  @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+
+  /* ---------- 通用卡片 ---------- */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow);
+    padding: 15px;
+    margin-bottom: 12px;
+  }
+  .card-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+  .card-head h2 { margin: 0; font-size: 13.5px; font-weight: 650; letter-spacing: .2px; }
+  .card-head .lead { margin-left: auto; font-size: 11px; color: var(--faint); }
+  .note { margin: 0; font-size: 12px; color: var(--muted); }
+  .note + .note { margin-top: 6px; }
+  .divider { height: 1px; background: var(--line); margin: 13px -15px; }
+
+  /* ---------- 状态战力区 ---------- */
+  .hero { position: relative; overflow: hidden; padding: 16px 15px 14px; }
+  .hero::after {
+    content: ""; position: absolute; inset: auto -30% -70% auto; width: 240px; height: 240px;
+    border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, var(--accent-soft), transparent 66%);
+  }
+  .hero-row { display: flex; align-items: center; gap: 13px; position: relative; }
+  .halo {
+    width: 56px; height: 56px; flex: none; border-radius: 18px;
+    display: grid; place-items: center; position: relative;
+    background: var(--sunk); color: var(--faint);
+  }
+  .halo svg { width: 26px; height: 26px; }
+  .halo.live {
+    background: linear-gradient(160deg, var(--ok-soft), var(--accent-soft));
+    color: var(--ok);
+  }
+  .halo.live::after {
+    content: ""; position: absolute; inset: -4px; border-radius: 22px;
+    border: 1.5px solid var(--ok); opacity: .22;
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%,100% { transform: scale(.94); opacity: .28; } 50% { transform: scale(1.04); opacity: .05; } }
+
+  .who { min-width: 0; flex: 1; }
+  .who-name { font-size: 15.5px; font-weight: 650; letter-spacing: .2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+  .tag {
+    max-width: 100%; padding: 2px 8px; border-radius: 7px;
+    background: var(--sunk); color: var(--muted);
+    font-size: 11px; font-variant-numeric: tabular-nums;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hero-actions { display: flex; gap: 8px; margin-top: 14px; position: relative; }
+  .hero-actions .btn { flex: 1; min-width: 0; }
+
+  /* ---------- 指标 ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 13px; position: relative; }
+  .stat { background: var(--sunk); border-radius: var(--r-inner); padding: 9px 10px; }
+  .stat b { display: block; font-size: 15px; font-weight: 650; letter-spacing: .2px; font-variant-numeric: tabular-nums; }
+  .stat span { display: block; margin-top: 1px; font-size: 10.5px; color: var(--muted); }
+
+  .rt { margin-top: 12px; display: grid; gap: 3px; }
+  .rt-row { display: flex; gap: 8px; font-size: 11px; line-height: 1.5; }
+  .rt-row span { flex: none; width: 52px; color: var(--faint); }
+  .rt-row b { font-weight: 500; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- 分段导航 ---------- */
+  .tabs {
+    display: flex; gap: 4px; padding: 4px; margin: 14px 0 12px;
+    background: var(--sunk); border-radius: 14px;
+    position: sticky; top: 0; z-index: 30;
+    backdrop-filter: blur(10px);
+  }
+  .tabs button {
+    flex: 1; min-width: 0; height: 34px; border: none; border-radius: 10px;
+    background: transparent; color: var(--muted);
+    font: inherit; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+  .tabs button:active { transform: scale(.97); }
+  .tabs button.active {
+    background: var(--card); color: var(--ink);
+    box-shadow: 0 1px 2px rgba(46, 34, 20, .10);
+  }
+
+  .view { display: none; animation: rise 200ms ease both; }
+  .view.active { display: block; }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- 表单 ---------- */
+  label.field { display: block; margin-top: 14px; }
+  label.field:first-of-type { margin-top: 0; }
+  .field > span { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; letter-spacing: .2px; }
+  input[type=text], input[type=password], input[type=number], select, textarea {
+    width: 100%; font: inherit; font-size: 13.5px; color: var(--ink);
+    background: var(--sunk); border: 1px solid var(--line-strong); border-radius: 11px;
+    padding: 10px 12px; transition: border-color 160ms ease, background 160ms ease;
+    appearance: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; background: var(--card);
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  textarea { min-height: 62px; resize: vertical; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; line-height: 1.6; }
+  select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 32px;
+  }
+  @media (prefers-color-scheme: light) {
+    input[type=text], input[type=password], input[type=number], select, textarea { background: #fffefb; }
+  }
+  .help { margin: 6px 0 0; font-size: 11.5px; color: var(--faint); line-height: 1.5; }
+  .help.warn { color: var(--warn); }
+  .switch + .field { margin-top: 17px; }
+
+  /* ---------- 开关行 ---------- */
+  .switch {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 0; border-bottom: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .switch:first-of-type { padding-top: 2px; }
+  .switch:last-of-type { border-bottom: none; padding-bottom: 2px; }
+  .switch .txt { flex: 1; min-width: 0; }
+  .switch .txt b { display: block; font-size: 13.5px; font-weight: 550; }
+  .switch .txt small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+  .switch .txt small.risk { color: var(--warn); }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .track {
+    width: 44px; height: 26px; flex: none; border-radius: 99px;
+    background: var(--line-strong); position: relative;
+    transition: background 180ms ease;
+  }
+  .track::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    border-radius: 99px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22);
+    transition: transform 180ms cubic-bezier(.32,.72,.28,1);
+  }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(18px); }
+  .switch input:disabled + .track { opacity: .45; }
+
+  /* ---------- 按钮 ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 38px; padding: 0 15px; border-radius: 11px;
+    border: 1px solid var(--line-strong); background: var(--card); color: var(--ink);
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+  }
+  .btn:active { transform: scale(.975); }
+  .btn:disabled { opacity: .42; }
+  .btn.primary {
+    background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+    box-shadow: 0 8px 18px -12px var(--accent);
+  }
+  .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 38%, transparent); }
+  .btn.ghost { color: var(--muted); border-color: var(--line); background: transparent; }
+  .btn.soft { color: var(--ink); border-color: var(--line-strong); background: var(--sunk); }
+  .btn.tiny { height: 28px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
+
+  /* ---------- 扫码 ---------- */
+  .qr-wrap { text-align: center; padding: 4px 0 2px; }
+  .qr-frame {
+    display: inline-block; padding: 12px; border-radius: 16px;
+    background: #fff; border: 1px solid var(--line);
+  }
+  .qr-frame img, .qr-frame canvas { display: block; width: 168px; height: 168px; }
+  .scan-hint { margin-top: 9px; font-size: 12px; color: var(--muted); }
+  .qr-empty {
+    margin-top: 12px; height: 96px; border-radius: var(--r-inner);
+    border: 1px dashed var(--line-strong); background: var(--sunk);
+    display: grid; place-items: center; font-size: 11.5px; color: var(--faint);
+  }
+  .bind-ok { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--ok); }
+  .link { color: var(--accent); font-size: 11.5px; text-decoration: none; border-bottom: 1px solid var(--accent-line); }
+
+  /* ---------- 人格 ---------- */
+  .persona-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .persona {
+    position: relative; text-align: left; padding: 11px 11px 10px;
+    border-radius: var(--r-inner); border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font: inherit; cursor: pointer;
+    transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+  }
+  .persona:active { transform: scale(.98); }
+  .persona b { display: block; font-size: 13px; font-weight: 600; }
+  .persona small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .persona[aria-pressed="true"] {
+    border-color: var(--accent-line); background: var(--accent-soft);
+  }
+  .persona[aria-pressed="true"]::after {
+    content: "✓"; position: absolute; top: 8px; right: 9px;
+    font-size: 10px; font-weight: 700; color: var(--accent);
+  }
+
+  /* ---------- 步进器 ---------- */
+  .stepper { display: flex; align-items: center; gap: 0; background: var(--sunk); border-radius: 11px; overflow: hidden; }
+  .stepper button {
+    width: 42px; height: 40px; flex: none; border: none; background: transparent;
+    color: var(--muted); font-size: 17px; font-weight: 500; cursor: pointer;
+  }
+  .stepper button:active { background: var(--line); }
+  .stepper input {
+    flex: 1; text-align: center; background: transparent; border: none; border-radius: 0;
+    font-variant-numeric: tabular-nums; font-weight: 600; padding: 0; height: 40px;
+  }
+  .stepper input:focus { box-shadow: none; background: transparent; }
+  .stepper .unit { padding-right: 12px; font-size: 11.5px; color: var(--faint); flex: none; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ---------- 命令表 ---------- */
+  .cmd { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+  .cmd:last-child { border-bottom: none; padding-bottom: 0; }
+  .cmd code {
+    flex: none; align-self: flex-start; margin-top: 1px;
+    padding: 2px 7px; border-radius: 6px;
+    background: var(--accent-soft); color: var(--accent);
+    font: 600 11.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .cmd p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ---------- 日志 ---------- */
+  .console {
+    background: var(--console); color: var(--console-ink);
+    border-radius: var(--r-inner); padding: 12px;
+    max-height: 380px; overflow: auto;
+    font: 11.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .console .lvl { color: #ffb27a; }
+  .console .ok { color: #8fd6a8; }
+  .console .err { color: #ff9a8f; }
+  .console .ts { color: #8a7f6d; }
+
+  /* ---------- 底部保存栏 ---------- */
+  .dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    padding: 10px 15px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    backdrop-filter: blur(14px) saturate(1.4);
+    border-top: 1px solid var(--line);
+  }
+  .dock-inner { max-width: 690px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  .dock .btn.primary { flex: 1; height: 42px; }
+  .dock-state { font-size: 11px; color: var(--faint); width: 100%; text-align: center; margin-top: 6px; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 12px); z-index: 60;
+    max-width: 82vw; padding: 9px 14px; border-radius: 11px;
+    background: var(--ink); color: var(--paper);
+    font-size: 12.5px; font-weight: 550; line-height: 1.45;
+    opacity: 0; pointer-events: none;
+    transition: opacity 180ms ease, transform 180ms ease;
+    box-shadow: 0 12px 28px -14px rgba(0,0,0,.55);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.bad { background: var(--bad); color: #fff; }
+  .toast.ok { background: var(--ok); color: #fff; }
 </style>
 </head>
 <body>
-<h1>QQ 机器人 <span id="pill" class="pill off">未连接</span></h1>
-<div class="sub">官方 QQ Bot 通道：私聊 / 群 @ → AiVerse 会话 → 文本回复</div>
+<div class="app">
 
-<div class="card">
-  <h2>凭据</h2>
-  <label>AppID</label>
-  <input id="appId" placeholder="从 q.qq.com 机器人管理端复制">
-  <label>AppSecret</label>
-  <input id="appSecret" type="password" placeholder="留空表示不修改">
-  <div class="hint" id="secretHint">密钥保存在宿主 secrets，不写进配置文件。</div>
-  <div class="switch" style="margin-top:8px">
-    <span>沙箱环境<small>沙箱 AppID 需开启，正式环境保持关闭</small></span>
-    <input type="checkbox" id="sandbox" style="width:auto">
-  </div>
+  <header class="topbar">
+    <div class="mark"><img src="../logo.png" alt="QQ 机器人"></div>
+    <div class="titles">
+      <h1>QQ 机器人</h1>
+      <p>私聊、群聊 @ 我，就能遥控这台手机的会话</p>
+    </div>
+    <span class="chip" id="pill">未连接</span>
+  </header>
+
+  <nav class="tabs">
+    <button class="active" data-view="home">概览</button>
+    <button data-view="access">接入</button>
+    <button data-view="chat">对话</button>
+    <button data-view="engine">运行</button>
+    <button data-view="logs">日志</button>
+  </nav>
+
+  <!-- 概览 -->
+  <section class="view active" id="view-home">
+    <div class="card hero">
+      <div class="hero-row">
+        <div class="halo" id="halo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="7.5" width="16" height="12" rx="4"></rect>
+            <path d="M12 3.5v4M8.5 12.5h.01M15.5 12.5h.01M9.5 16.5h5"></path>
+          </svg>
+        </div>
+        <div class="who">
+          <div class="who-name" id="botName">还没有绑定机器人</div>
+          <div class="who-meta">
+            <span class="tag" id="heroAppId">AppID —</span>
+            <span class="tag" id="heroSession">会话 —</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <button class="btn primary" id="connect">连接</button>
+        <button class="btn danger" id="disconnect">断开</button>
+        <button class="btn ghost" id="test">测凭据</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b id="statWhitelist">0</b><span>白名单条目</span></div>
+        <div class="stat"><b id="statMode">仅 @</b><span>群内回复</span></div>
+        <div class="stat"><b id="statTimeout">180s</b><span>等待上限</span></div>
+      </div>
+      <div class="rt" id="runtimeHint">
+        <div class="rt-row"><span>机器人</span><b id="rtBot">—</b></div>
+        <div class="rt-row"><span>数据目录</span><b id="rtDir">—</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>在 QQ 里怎么用</h2>
+        <span class="lead">群里记得 @ 它</span>
+      </div>
+      <div class="cmd"><code>/new</code><p>结束当前绑定，下一条消息新开一个会话；旧会话仍留在应用里。</p></div>
+      <div class="cmd"><code>/model</code><p>列出可用模型并编号，回一个数字就把当前会话切过去，5 分钟内有效。</p></div>
+      <div class="cmd"><code>/stop</code><p>打断正在生成的回复，队列里排着的下一条不受影响。</p></div>
+      <div class="cmd"><code>/status</code><p>看一眼当前绑的会话、运行状态和正在用的模型。</p></div>
+      <p class="help">中文别名同样认：/新对话、/模型、/中断、/状态、/帮助。</p>
+    </div>
+  </section>
+
+  <!-- 接入 -->
+  <section class="view" id="view-access">
+    <div class="card">
+      <div class="card-head"><h2>凭据</h2><span class="lead">q.qq.com 机器人管理端</span></div>
+      <label class="field"><span>AppID</span>
+        <input id="appId" type="text" placeholder="复制 AppID" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field"><span>AppSecret</span>
+        <input id="appSecret" type="password" placeholder="留空表示不修改" autocomplete="new-password">
+      </label>
+      <p class="help" id="secretHint">密钥保存在宿主 secrets，不写进配置文件。</p>
+      <div class="switch" style="margin-top:10px">
+        <div class="txt"><b>沙箱环境</b><small>沙箱 AppID 必须打开，正式环境保持关闭</small></div>
+        <input type="checkbox" id="sandbox"><span class="track"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>扫码绑定</h2><span class="lead">省掉手抄密钥</span></div>
+      <p class="note">生成一张绑定码，用手机 QQ 扫一下确认，AppID 与密钥会自动填好。</p>
+      <div class="qr-empty" id="qrEmpty">生成后二维码显示在这里</div>
+      <div id="bindBox" style="display:none">
+        <div class="qr-wrap">
+          <div class="qr-frame" id="bindQr"></div>
+          <div class="scan-hint" id="bindHint">等待扫码确认…</div>
+          <div style="margin-top:6px"><a class="link" id="bindLink" href="#" target="_blank" rel="noopener">在浏览器打开绑定页</a></div>
+        </div>
+      </div>
+      <div class="bind-ok" id="bindResult"></div>
+      <div class="hero-actions">
+        <button class="btn soft" id="bindStart" style="flex:1">生成绑定二维码</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>谁能驱动它</h2><span class="lead">默认只认白名单</span></div>
+      <div class="switch">
+        <div class="txt"><b>启用插件</b><small>关掉就不再自动连接，也不处理任何消息</small></div>
+        <input type="checkbox" id="enabled"><span class="track"></span>
+      </div>
+      <div class="switch">
+        <div class="txt"><b>允许所有来源</b><small class="risk">任何人私聊或把机器人拉进群，都能驱动你的手机</small></div>
+        <input type="checkbox" id="allowAll"><span class="track"></span>
+      </div>
+
+      <div class="divider"></div>
+
+      <label class="field"><span>私聊白名单 · user_openid</span>
+        <textarea id="allowUsers" placeholder="一行一个 openid"></textarea>
+      </label>
+      <p class="help">这些人的私聊会直接进入会话执行。</p>
+
+      <label class="field"><span>群白名单 · group_openid</span>
+        <textarea id="allowGroups" placeholder="一行一个 group_openid"></textarea>
+      </label>
+
+      <label class="field"><span>群成员白名单 · member_openid</span>
+        <textarea id="allowGroupMembers" placeholder="留空表示群内所有人都能用"></textarea>
+      </label>
+      <p class="help warn">群聊不会自动放行工具审批：群里没人能逐个确认，放行等于把手机权限交给整个群。</p>
+
+      <label class="field"><span>群内回复策略</span>
+        <select id="groupReplyMode">
+          <option value="at">仅 @ 机器人时回复</option>
+          <option value="auto">收到消息就回复</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <!-- 对话 -->
+  <section class="view" id="view-chat">
+    <div class="card">
+      <div class="card-head"><h2>陪聊</h2><span class="lead">不跑工具，只聊天</span></div>
+      <div class="switch">
+        <div class="txt"><b>陪聊模式</b><small>一句一句回，不起工具循环；关掉后消息进 Agent 执行任务</small></div>
+        <input type="checkbox" id="chatMode"><span class="track"></span>
+      </div>
+      <div class="switch">
+        <div class="txt"><b>放开私聊来源</b><small class="risk">不开白名单也能私聊，群里仍然只认白名单、也不能跑任务</small></div>
+        <input type="checkbox" id="allowAllC2C"><span class="track"></span>
+      </div>
+      <div class="divider"></div>
+      <label class="field" style="margin-top:0"><span>陪聊引擎</span>
+        <select id="chatEngine">
+          <option value="session">宿主会话 · 推荐，App 会话列表里看得到</option>
+          <option value="model">直连模型 · 更快更省，只在 QQ 里可见</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>人格</h2><span class="lead">决定它说话的味道</span></div>
+      <div class="persona-grid" id="personaGrid">
+        <button class="persona" data-value="dafeiyu" aria-pressed="true"><b>大肥鱼</b><small>唠嗑，爱自嘲</small></button>
+        <button class="persona" data-value="warm" aria-pressed="false"><b>温柔</b><small>当树洞听你说</small></button>
+        <button class="persona" data-value="sharp" aria-pressed="false"><b>毒舌</b><small>只损事，不损人</small></button>
+        <button class="persona" data-value="assistant" aria-pressed="false"><b>助手</b><small>干净利落</small></button>
+        <button class="persona" data-value="custom" aria-pressed="false" style="grid-column: span 2"><b>自定义口吻</b><small>自己写一段人设，越具体越像</small></button>
+      </div>
+      <select id="persona" style="display:none" aria-hidden="true">
+        <option value="dafeiyu">大肥鱼</option>
+        <option value="warm">温柔</option>
+        <option value="sharp">毒舌</option>
+        <option value="assistant">助手</option>
+        <option value="custom">自定义</option>
+      </select>
+      <label class="field" id="customWrap"><span>自定义口吻</span>
+        <textarea id="personaCustom" rows="3" placeholder="例如：说话像东北大哥，句子短，爱用「整」这个字"></textarea>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>节奏</h2><span class="lead">别让它把群刷屏</span></div>
+      <div class="two-col" style="margin-top:2px">
+        <div>
+          <span class="help" style="display:block;margin:0 0 6px">带进上下文的历史（轮）</span>
+          <div class="stepper">
+            <button type="button" data-step="-2" data-target="chatTurns">−</button>
+            <input id="chatTurns" type="number" min="0" max="24" step="2">
+            <button type="button" data-step="2" data-target="chatTurns">+</button>
+          </div>
+        </div>
+        <div>
+          <span class="help" style="display:block;margin:0 0 6px">每人每分钟上限（条）</span>
+          <div class="stepper">
+            <button type="button" data-step="-1" data-target="chatPerMinute">−</button>
+            <input id="chatPerMinute" type="number" min="1" max="60" step="1">
+            <button type="button" data-step="1" data-target="chatPerMinute">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 运行 -->
+  <section class="view" id="view-engine">
+    <div class="card">
+      <div class="card-head"><h2>跑任务时</h2><span class="lead">回传与审批</span></div>
+      <div class="switch">
+        <div class="txt"><b>跑完自动回传</b><small>超时、进程被回收或宿主重启，也能把结果发回 QQ</small></div>
+        <input type="checkbox" id="fallbackPush"><span class="track"></span>
+      </div>
+      <div class="switch">
+        <div class="txt"><b>审批提醒</b><small>有工具在等审批时先在 QQ 说一声，回 /approve 放行</small></div>
+        <input type="checkbox" id="approvalNotify"><span class="track"></span>
+      </div>
+      <div class="switch">
+        <div class="txt"><b>自动放行工具审批</b><small class="risk">等于把手机权限交给 QQ 里的人，只建议只读场景开启</small></div>
+        <input type="checkbox" id="autoApproveTools"><span class="track"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>限额</h2><span class="lead">按你的网络和耐心调</span></div>
+      <label class="field"><span>单条消息最大长度（字）</span>
+        <div class="stepper">
+          <button type="button" data-step="-100" data-target="maxReplyChars">−</button>
+          <input id="maxReplyChars" type="number" min="200" max="2000" step="50">
+          <button type="button" data-step="100" data-target="maxReplyChars">+</button>
+        </div>
+      </label>
+      <label class="field"><span>等待回复超时（秒）</span>
+        <div class="stepper">
+          <button type="button" data-step="-30" data-target="runTimeoutMs">−</button>
+          <input id="runTimeoutMs" type="number" min="30" max="900" step="30">
+          <button type="button" data-step="30" data-target="runTimeoutMs">+</button>
+        </div>
+      </label>
+      <p class="help">超时后结果仍会在任务真正完成时补发一条。</p>
+    </div>
+  </section>
+
+  <!-- 日志 -->
+  <section class="view" id="view-logs">
+    <div class="card">
+      <div class="card-head">
+        <h2>最近日志</h2>
+        <span class="lead"><button class="btn tiny ghost" id="refresh">刷新</button></span>
+      </div>
+      <div class="console" id="logs">—</div>
+    </div>
+  </section>
+
 </div>
 
-<div class="card">
-  <h2>扫码绑定</h2>
-  <div class="sub" style="margin-bottom:8px">不想手抄 AppID / AppSecret？生成绑定二维码，用手机 QQ 扫码确认即可自动填好。</div>
-  <div id="bindBox" style="display:none; text-align:center;">
-    <div id="bindQr" style="display:inline-block;margin:6px 0;"></div>
-    <div><a id="bindLink" href="#" target="_blank" rel="noopener" style="font-size:12px; color:var(--accent);">在浏览器打开绑定链接</a></div>
-    <div class="hint" id="bindHint">等待扫码确认…</div>
+<div class="dock">
+  <div class="dock-inner">
+    <button class="btn primary" id="save">保存设置</button>
   </div>
-  <div class="hint" id="bindResult" style="color:var(--ok);font-size:13px;font-weight:600;"></div>
-  <div class="row">
-    <button id="bindStart" class="ghost">生成绑定二维码</button>
-  </div>
+  <div class="dock-state" id="dockState">改动会在保存后生效</div>
 </div>
 
-<div class="card">
-  <h2>接入范围</h2>
-  <div class="switch">
-    <span>启用插件<small>关闭后不再自动连接，也不处理消息</small></span>
-    <input type="checkbox" id="enabled" style="width:auto">
-  </div>
-  <div class="switch">
-    <span>允许所有来源<small class="warn">任何人私聊或拉群都能驱动你的手机，谨慎开启</small></span>
-    <input type="checkbox" id="allowAll" style="width:auto">
-  </div>
-  <label>用户白名单（user_openid，逗号或换行分隔）</label>
-  <textarea id="allowUsers" placeholder="一次一个 openid"></textarea>
-  <label>群白名单（group_openid）</label>
-  <textarea id="allowGroups" placeholder="一次一个 group_openid"></textarea>
-  <label>群成员白名单（member_openid，留空表示群内所有人都能用）</label>
-  <textarea id="allowGroupMembers" placeholder="一次一个 member_openid；填了之后群里只有这些人能驱动机器人"></textarea>
-  <div class="hint">群聊里不会自动放行工具审批：群成员无法逐个确认，自动放行等于把手机权限交给整个群。</div>
-  <label>群内回复策略</label>
-  <select id="groupReplyMode">
-    <option value="at">仅 @ 机器人时回复</option>
-    <option value="auto">收到消息就回复</option>
-  </select>
-</div>
-
-<div class="card">
-  <h2>陪聊</h2>
-  <div class="switch">
-    <span>陪聊模式<small>直接和模型聊天，一句一句回，不起工具循环；关掉后消息进 Agent 执行任务</small></span>
-    <input type="checkbox" id="chatMode" style="width:auto">
-  </div>
-  <label>陪聊引擎</label>
-  <select id="chatEngine">
-    <option value="session">宿主会话（推荐，App 会话列表里能看到聊天）</option>
-    <option value="model">直连模型（更快更省，但只在 QQ 里能看到）</option>
-  </select>
-  <div class="switch">
-    <span>放开所有私聊来源<small class="warn">不开白名单也能聊（群里仍然只认白名单，且不能跑任务）</small></span>
-    <input type="checkbox" id="allowAllC2C" style="width:auto">
-  </div>
-  <label>人格</label>
-  <select id="persona">
-    <option value="dafeiyu">大肥鱼（唠嗑、爱自嘲）</option>
-    <option value="warm">温柔（树洞）</option>
-    <option value="sharp">毒舌（只损事不损人）</option>
-    <option value="assistant">助手（干净利落）</option>
-    <option value="custom">自定义</option>
-  </select>
-  <label>自定义口吻（可空；选「自定义」时必填）</label>
-  <textarea id="personaCustom" rows="3" placeholder="例如：说话像东北大哥，句子短，爱用“整”这个字"></textarea>
-  <label>带进上下文的历史轮数</label>
-  <input id="chatTurns" type="number" min="0" max="24" step="2">
-  <label>每人每分钟最多几条</label>
-  <input id="chatPerMinute" type="number" min="1" max="60" step="1">
-</div>
-
-<div class="card">
-  <h2>运行</h2>
-  <div class="switch">
-    <span>任务跑完自动回传<small>超时、进程被回收或宿主重启时也能把结果发回 QQ</small></span>
-    <input type="checkbox" id="fallbackPush" style="width:auto">
-  </div>
-  <div class="switch">
-    <span>审批提醒<small>有工具在等审批时先在 QQ 提醒一句，回复 /approve 放行</small></span>
-    <input type="checkbox" id="approvalNotify" style="width:auto">
-  </div>
-  <div class="switch">
-    <span>自动放行工具审批<small class="warn">等于把手机权限交给 QQ 里的人，只建议在只读场景开启</small></span>
-    <input type="checkbox" id="autoApproveTools" style="width:auto">
-  </div>
-  <label>单条消息最大长度</label>
-  <input id="maxReplyChars" type="number" min="200" max="2000" step="50">
-  <label>等待回复超时（秒）</label>
-  <input id="runTimeoutMs" type="number" min="30" max="900" step="30">
-  <div class="row">
-    <button id="save">保存</button>
-    <button id="test" class="ghost">测试凭据</button>
-  </div>
-  <div class="row">
-    <button id="connect">连接</button>
-    <button id="disconnect" class="danger">断开</button>
-  </div>
-  <div class="hint" id="runtimeHint">—</div>
-</div>
-
-<div class="card">
-  <h2>QQ 内命令</h2>
-  <div class="sub" style="margin-bottom:8px">在 QQ 里直接发给机器人，群聊需要 @ 它。</div>
-  <div class="switch"><span>/new<small>解除当前会话绑定，下一条消息新开一个（旧会话保留在应用里）</small></span></div>
-  <div class="switch"><span>/model<small>列出所有可用模型并编号，回一个数字就把当前会话切过去</small></span></div>
-  <div class="switch"><span>/stop<small>中断正在生成的回复，队列里的下一条不受影响</small></span></div>
-  <div class="switch"><span>/status<small>看当前绑定的会话、运行状态和正在用的模型</small></span></div>
-  <div class="switch"><span>/help<small>再列一遍这几条命令</small></span></div>
-  <div class="hint">中文别名同样有效：/新对话、/模型、/中断、/状态、/帮助。编号选择 5 分钟内有效。</div>
-</div>
-
-<div class="card">
-  <h2>最近日志</h2>
-  <pre id="logs">—</pre>
-  <div class="row"><button id="refresh" class="ghost">刷新</button></div>
-</div>
+<div class="toast" id="toast"></div>
 
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
 
+  // ---------- 页面桥 ----------
   function invoke(handler, args) {
     if (typeof aicode === 'undefined' || typeof aicode.invoke !== 'function') {
       return Promise.reject(new Error('页面桥不可用'));
@@ -192,20 +641,91 @@
     return aicode.invoke(handler, args || {});
   }
 
-  function setPill(state) {
-    var pill = $('pill');
-    var map = {
-      online: ['ok', '已连接'],
-      connecting: ['warn', '连接中'],
-      reconnecting: ['warn', '重连中'],
-      error: ['bad', '连接失败'],
-      idle: ['off', '未连接']
-    };
-    var item = map[state] || ['off', state || '未连接'];
-    pill.className = 'pill ' + item[0];
-    pill.textContent = item[1];
+  // ---------- Toast ----------
+  var toastTimer = null;
+  function toast(text, kind) {
+    var el = $('toast');
+    el.textContent = text;
+    el.className = 'toast show' + (kind ? ' ' + kind : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
   }
 
+  // ---------- 顶部分段导航 ----------
+  var tabs = document.querySelectorAll('.tabs button');
+  function showView(name) {
+    ['home', 'access', 'chat', 'engine', 'logs'].forEach(function (key) {
+      var view = $('view-' + key);
+      if (view) view.classList.toggle('active', key === name);
+    });
+    document.querySelectorAll('.tabs button').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.view === name);
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ---------- 状态 ----------
+  function setPill(state) {
+    var pill = $('pill');
+    var halo = $('halo');
+    var map = {
+      online: ['online', '已连接', '在线'],
+      connecting: ['wait', '连接中', '连接中'],
+      reconnecting: ['wait', '重连中', '重连中'],
+      error: ['bad', '连接失败', '异常'],
+      idle: ['', '未连接', '离线']
+    };
+    var item = map[state] || ['', state || '未连接', '离线'];
+    pill.className = 'chip ' + item[0];
+    pill.textContent = item[1];
+    halo.classList.toggle('live', state === 'online');
+  }
+
+  // ---------- 人格 ----------
+  var personaButtons = document.querySelectorAll('#personaGrid .persona');
+  function syncPersona(value) {
+    $('persona').value = value;
+    personaButtons.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.value === value));
+    });
+    $('customWrap').style.display = value === 'custom' ? '' : 'none';
+  }
+  personaButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () { syncPersona(btn.dataset.value); });
+  });
+
+  // ---------- 步进器 ----------
+  document.querySelectorAll('.stepper button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = $(btn.dataset.target);
+      if (!input) return;
+      var step = Number(btn.dataset.step) || 1;
+      var min = input.min === '' ? -Infinity : Number(input.min);
+      var max = input.max === '' ? Infinity : Number(input.max);
+      var next = (Number(input.value) || 0) + step;
+      next = Math.min(max, Math.max(min, next));
+      input.value = String(next);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+
+  // ---------- 摘要数字 ----------
+  function countLines(value) {
+    return String(value || '').split(/[\n,，]/).map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 0; }).length;
+  }
+  function refreshStats() {
+    $('statWhitelist').textContent = String(countLines($('allowUsers').value) + countLines($('allowGroups').value));
+    $('statMode').textContent = $('groupReplyMode').value === 'auto' ? '自动' : '仅 @';
+    $('statTimeout').textContent = (Number($('runTimeoutMs').value) || 0) + 's';
+  }
+  ['allowUsers', 'allowGroups', 'groupReplyMode', 'runTimeoutMs'].forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener('input', refreshStats);
+    if (el) el.addEventListener('change', refreshStats);
+  });
+
+  // ---------- 渲染配置 ----------
   function fill(data) {
     if (!data) return;
     $('appId').value = data.appId || '';
@@ -216,7 +736,6 @@
     $('chatMode').checked = data.chatMode !== false;
     $('allowAllC2C').checked = data.allowAllC2C !== false;
     $('chatEngine').value = data.chatEngine === 'model' ? 'model' : 'session';
-    $('persona').value = data.persona || 'dafeiyu';
     $('personaCustom').value = data.personaCustom || '';
     $('chatTurns').value = data.chatTurns == null ? 12 : data.chatTurns;
     $('chatPerMinute').value = data.chatPerMinute || 8;
@@ -229,15 +748,29 @@
     $('maxReplyChars').value = data.maxReplyChars || 900;
     $('runTimeoutMs').value = Math.round((data.runTimeoutMs || 180000) / 1000);
     $('secretHint').textContent = data.hasSecret
-      ? '密钥已保存（显示为占位，重新填写才会覆盖）'
+      ? '密钥已保存，显示为占位，重新填写才会覆盖。'
       : '密钥保存在宿主 secrets，不写进配置文件。';
-    var rt = (data.runtime || {});
+
+    syncPersona(data.persona || 'dafeiyu');
+
+    var rt = data.runtime || {};
     setPill(rt.status);
-    var bot = rt.bot ? rt.bot.username + '（' + rt.bot.id + '）' : '—';
-    $('runtimeHint').textContent = '机器人：' + bot + '　会话：' + (rt.sessionId || '—') +
-      '　数据目录：' + (data.dataDir || '—');
+    var live = rt.status === 'online';
+    $('connect').style.display = live ? 'none' : '';
+    $('disconnect').style.display = live ? '' : 'none';
+    $('disconnect').disabled = false;
+    $('qrEmpty').style.display = $('bindBox').style.display === 'none' ? 'grid' : 'none';
+    var bot = rt.bot;
+    $('botName').textContent = bot ? (bot.username || 'QQ 机器人') : '还没有绑定机器人';
+    $('heroAppId').textContent = 'AppID ' + (data.appId || '—');
+    $('heroSession').textContent = '会话 ' + (rt.sessionId || '—');
+    $('rtBot').textContent = bot ? ((bot.username || '—') + '（' + (bot.id || '—') + '）') : '未绑定';
+    $('rtDir').textContent = data.dataDir || '—';
+    $('dockState').textContent = data.enabled ? '插件已启用，改动保存后立即生效' : '插件处于停用状态，保存后需要手动连接';
+    refreshStats();
   }
 
+  // ---------- 收集配置 ----------
   function payload() {
     var out = {
       appId: $('appId').value.trim(),
@@ -266,9 +799,23 @@
     return out;
   }
 
+  // ---------- 日志 ----------
+  function paintLogs(lines) {
+    var box = $('logs');
+    if (!lines || !lines.length) { box.textContent = '（暂无日志）'; return; }
+    box.innerHTML = lines.map(function (line) {
+      var text = String(line)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      var cls = /\b(ERROR|ERR|FAIL|失败)\b/i.test(text) ? 'err'
+        : /\b(WARN|重试|超时)\b/i.test(text) ? 'lvl' : '';
+      return cls ? '<span class="' + cls + '">' + text + '</span>' : text;
+    }).join('\n');
+    box.scrollTop = box.scrollHeight;
+  }
+
   function refreshLogs() {
     invoke('ui.logs', { limit: 60 }).then(function (r) {
-      $('logs').textContent = (r && r.logs && r.logs.length) ? r.logs.join('\n') : '（暂无日志）';
+      paintLogs(r && r.logs);
     }).catch(function (e) {
       $('logs').textContent = '读取日志失败：' + e.message;
     });
@@ -276,36 +823,58 @@
 
   function refresh() {
     return invoke('ui.status', {}).then(fill).then(refreshLogs).catch(function (e) {
-      $('runtimeHint').textContent = '读取状态失败：' + e.message;
+      $('rtBot').textContent = '读取状态失败：' + e.message;
     });
   }
 
+  // ---------- 动作 ----------
   $('save').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '保存中…';
     invoke('ui.config.save', payload()).then(function (r) {
       $('appSecret').value = '';
       fill(r);
       refreshLogs();
-    }).catch(function (e) { alert('保存失败：' + e.message); });
+      toast('设置已保存', 'ok');
+    }).catch(function (e) {
+      toast('保存失败：' + e.message, 'bad');
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '保存设置';
+    });
   };
 
   $('test').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
     invoke('ui.test', {}).then(function (r) {
-      alert(r.ok ? r.message : ('测试失败：' + r.error));
+      toast(r.ok ? (r.message || '凭据可用') : ('测试失败：' + r.error), r.ok ? 'ok' : 'bad');
       refreshLogs();
-    }).catch(function (e) { alert('测试失败：' + e.message); });
+    }).catch(function (e) {
+      toast('测试失败：' + e.message, 'bad');
+    }).then(function () { btn.disabled = false; });
   };
 
   $('connect').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
     invoke('ui.connect', {}).then(function (r) {
-      if (!r.ok) alert('连接失败：' + r.error);
+      if (!r.ok) toast('连接失败：' + r.error, 'bad');
+      else toast('正在连接…');
       refresh();
-    }).catch(function (e) { alert('连接失败：' + e.message); });
+    }).catch(function (e) {
+      toast('连接失败：' + e.message, 'bad');
+    }).then(function () { btn.disabled = false; });
   };
 
   $('disconnect').onclick = function () {
-    invoke('ui.disconnect', {}).then(refresh).catch(function (e) { alert('断开失败：' + e.message); });
+    invoke('ui.disconnect', {}).then(refresh).catch(function (e) {
+      toast('断开失败：' + e.message, 'bad');
+    });
   };
 
+  // ---------- 扫码绑定 ----------
   var bindTimer = null;
   function stopBind() { if (bindTimer) { clearInterval(bindTimer); bindTimer = null; } }
 
@@ -332,6 +901,7 @@
       stopBind();
       if (r.expired) {
         $('bindBox').style.display = 'none';
+        $('qrEmpty').style.display = 'grid';
         $('bindResult').textContent = '二维码已过期，请重新生成。';
         return;
       }
@@ -339,6 +909,7 @@
         $('appId').value = r.appId || '';
         $('bindBox').style.display = 'none';
         $('bindResult').textContent = '绑定成功：' + (r.appId || '');
+        toast('绑定成功', 'ok');
         refresh();
         return;
       }
@@ -348,21 +919,32 @@
 
   function startBind() {
     stopBind();
+    var btn = $('bindStart');
+    btn.disabled = true;
     invoke('ui.bind.start', {}).then(function (r) {
-      if (!r.ok) { alert('生成绑定二维码失败：' + r.error); return; }
+      if (!r.ok) { toast('生成绑定二维码失败：' + r.error, 'bad'); return; }
       $('bindBox').style.display = 'block';
+      $('qrEmpty').style.display = 'none';
       $('bindLink').href = r.url;
       renderQr(r.url);
       $('bindHint').textContent = '等待扫码确认…';
       $('bindResult').textContent = '';
       bindTimer = setInterval(pollBind, 2000);
-    }).catch(function (e) { alert('生成绑定二维码失败：' + e.message); });
+    }).catch(function (e) {
+      toast('生成绑定二维码失败：' + e.message, 'bad');
+    }).then(function () { btn.disabled = false; });
   }
 
   $('bindStart').onclick = startBind;
   window.addEventListener('beforeunload', stopBind);
 
   $('refresh').onclick = refresh;
+
+  // 顶部分段导航最后接线：先绑定，保证按钮存在。
+  document.querySelectorAll('.tabs button').forEach(function (btn) {
+    btn.addEventListener('click', function () { showView(btn.dataset.view); });
+  });
+
   refresh();
 })();
 </script>
