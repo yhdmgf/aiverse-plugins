@@ -87,7 +87,10 @@
       <button class="chip" data-preset="round">圆润</button>
       <button class="chip" data-preset="glass">玻璃</button>
     </div>
-    <div class="preview" id="preview">
+  </section>
+
+  <!-- 预览直接挂在 <main> 下：.aicode-card 是 overflow:hidden，会把 sticky 困在卡片里吸不住 -->
+  <div class="preview" id="preview">
       <div class="pv-bar" id="pv-bar">
         <span>预览</span>
         <span class="pv-bar-right">
@@ -95,7 +98,7 @@
           <button class="pv-fold" id="pv-fold" type="button" aria-label="折叠预览">▾</button>
         </span>
       </div>
-      <div class="pv-body">
+      <div class="pv-body" id="pv-body">
         <div class="pv-drawer" id="pv-drawer"><span>设置</span><span>插件</span></div>
         <div class="pv-ai" id="pv-ai">调完松手就生效，不用重启。</div>
         <div class="pv-thumb" id="pv-thumb"></div>
@@ -108,9 +111,8 @@
         <span class="pv-btn" id="pv-btn">发送</span>
         <span class="pv-ok" id="pv-ok">取消</span>
       </div>
-    </div>
-    <p class="hint" style="margin-top:10px">预览是页内近似：真机上还会受背景图、蒙版与模糊影响。</p>
-  </section>
+  </div>
+  <p class="hint" style="margin-top:10px">预览是页内近似：真机上还会受背景图、蒙版与模糊影响。</p>
 
   <section class="aicode-card card">
     <h2>圆角</h2>
