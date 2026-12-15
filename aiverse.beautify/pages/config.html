@@ -86,6 +86,12 @@
       <button class="chip" data-preset="tight">紧致</button>
       <button class="chip" data-preset="round">圆润</button>
       <button class="chip" data-preset="glass">玻璃</button>
+      <button class="chip" data-preset="sharp">硬朗</button>
+      <button class="chip" data-preset="pill">胶囊</button>
+      <button class="chip" data-preset="flat">扁平</button>
+      <button class="chip" data-preset="floating">悬浮</button>
+      <button class="chip" data-preset="invert">反色</button>
+      <button class="chip" data-preset="candy">糖果</button>
     </div>
   </section>
 
@@ -221,6 +227,39 @@
       bubbleRadius: 18, imageRadius: 16,
       userBubbleOpacity: 85, assistantBubbleOpacity: 88, chatPanelOpacity: 80,
       topBarOpacity: 90, drawerOpacity: 92
+    },
+    // 硬朗：直角 + 轻微阴影，不透明
+    sharp: {
+      chatInputRadius: 0, cardRadius: 0, buttonRadius: 0, fieldRadius: 0,
+      bubbleRadius: 0, imageRadius: 0, chatInputShadow: 4
+    },
+    // 胶囊：气泡与按钮接近全圆角，输入框加高
+    pill: {
+      chatInputRadius: 28, cardRadius: 24, buttonRadius: 48, fieldRadius: 28,
+      bubbleRadius: 48, imageRadius: 24, chatInputMinHeight: 56
+    },
+    // 扁平：小圆角、无阴影、全不透明
+    flat: {
+      chatInputRadius: 10, cardRadius: 10, buttonRadius: 8, fieldRadius: 10,
+      bubbleRadius: 10, imageRadius: 10, chatInputShadow: 0
+    },
+    // 悬浮：大阴影 + 面板略微透底
+    floating: {
+      chatInputRadius: 16, cardRadius: 18, buttonRadius: 14, fieldRadius: 16,
+      bubbleRadius: 14, imageRadius: 16, chatInputShadow: 24,
+      chatPanelOpacity: 92, topBarOpacity: 96, drawerOpacity: 96
+    },
+    // 反色：用户气泡底色/文字与主题反转，随明暗模式自动换
+    invert: {
+      bubbleUserColor: 'onSurface', bubbleUserTextColor: 'surface',
+      chatInputRadius: 14, cardRadius: 14, buttonRadius: 12, fieldRadius: 14,
+      bubbleRadius: 14, imageRadius: 14
+    },
+    // 糖果：浅粉气泡 + 深粉文字（固定色，不随明暗主题变）
+    candy: {
+      bubbleUserColor: '#FFD9E8', bubbleUserTextColor: '#5A2A3A',
+      chatInputRadius: 18, cardRadius: 16, buttonRadius: 16, fieldRadius: 18,
+      bubbleRadius: 20, imageRadius: 16
     }
   };
 

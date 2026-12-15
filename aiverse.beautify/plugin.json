@@ -1,7 +1,7 @@
 {
   "id": "aiverse.beautify",
   "manifestVersion": 1,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "aiverse",
   "license": "MIT",
   "icon": "config",
@@ -13,8 +13,8 @@
     "zh-CN": "外观微调"
   },
   "description": {
-    "default": "Drag sliders to tune every appearance token the host exposes to plugins: six corner radii, five opacities, input height and shadow, seven colors. Comes with presets (standard / tight / round / glass) and a live preview, and takes effect the moment you let go.",
-    "zh-CN": "用滑块把宿主开放给插件的每一项外观都调到位：6 个圆角、5 个透明度、输入框最小高度与阴影、7 个颜色，附带「标准 / 紧致 / 圆润 / 玻璃」四档预设与实时预览，松手即刻生效。想回到默认随时一键重置。"
+    "default": "Drag sliders to tune every appearance token the host exposes to plugins: six corner radii, five opacities, input height and shadow, seven colors. Ten presets (standard / tight / round / glass / sharp / pill / flat / floating / invert / candy) with a live preview, applied the moment you let go.",
+    "zh-CN": "用滑块把宿主开放给插件的每一项外观都调到位：6 个圆角、5 个透明度、输入框最小高度与阴影、7 个颜色，附带标准/紧致/圆润/玻璃/硬朗/胶囊/扁平/悬浮/反色/糖果十档预设与实时预览，松手即刻生效。想回到默认随时一键重置。"
   },
   "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "configPage": "pages/config.html",
