@@ -445,10 +445,10 @@
         <input id="appSecret" type="password" placeholder="留空表示不修改" autocomplete="new-password">
       </label>
       <p class="help" id="secretHint">密钥保存在宿主 secrets，不写进配置文件。</p>
-      <div class="switch" style="margin-top:10px">
+      <label class="switch" style="margin-top:10px">
         <div class="txt"><b>沙箱环境</b><small>沙箱 AppID 必须打开，正式环境保持关闭</small></div>
         <input type="checkbox" id="sandbox"><span class="track"></span>
-      </div>
+      </label>
     </div>
 
     <div class="card">
@@ -470,14 +470,14 @@
 
     <div class="card">
       <div class="card-head"><h2>谁能驱动它</h2><span class="lead">默认只认白名单</span></div>
-      <div class="switch">
+      <label class="switch">
         <div class="txt"><b>启用插件</b><small>关掉就不再自动连接，也不处理任何消息</small></div>
         <input type="checkbox" id="enabled"><span class="track"></span>
-      </div>
-      <div class="switch">
+      </label>
+      <label class="switch">
         <div class="txt"><b>允许所有来源</b><small class="risk">任何人私聊或把机器人拉进群，都能驱动你的手机</small></div>
         <input type="checkbox" id="allowAll"><span class="track"></span>
-      </div>
+      </label>
 
       <div class="divider"></div>
 
@@ -508,14 +508,14 @@
   <section class="view" id="view-chat">
     <div class="card">
       <div class="card-head"><h2>陪聊</h2><span class="lead">不跑工具，只聊天</span></div>
-      <div class="switch">
+      <label class="switch">
         <div class="txt"><b>陪聊模式</b><small>一句一句回，不起工具循环；关掉后消息进 Agent 执行任务</small></div>
         <input type="checkbox" id="chatMode"><span class="track"></span>
-      </div>
-      <div class="switch">
+      </label>
+      <label class="switch">
         <div class="txt"><b>放开私聊来源</b><small class="risk">不开白名单也能私聊，群里仍然只认白名单、也不能跑任务</small></div>
         <input type="checkbox" id="allowAllC2C"><span class="track"></span>
-      </div>
+      </label>
       <div class="divider"></div>
       <label class="field" style="margin-top:0"><span>陪聊引擎</span>
         <select id="chatEngine">
@@ -573,18 +573,18 @@
   <section class="view" id="view-engine">
     <div class="card">
       <div class="card-head"><h2>跑任务时</h2><span class="lead">回传与审批</span></div>
-      <div class="switch">
+      <label class="switch">
         <div class="txt"><b>跑完自动回传</b><small>超时、进程被回收或宿主重启，也能把结果发回 QQ</small></div>
         <input type="checkbox" id="fallbackPush"><span class="track"></span>
-      </div>
-      <div class="switch">
+      </label>
+      <label class="switch">
         <div class="txt"><b>审批提醒</b><small>有工具在等审批时先在 QQ 说一声，回 /approve 放行</small></div>
         <input type="checkbox" id="approvalNotify"><span class="track"></span>
-      </div>
-      <div class="switch">
+      </label>
+      <label class="switch">
         <div class="txt"><b>自动放行工具审批</b><small class="risk">等于把手机权限交给 QQ 里的人，只建议只读场景开启</small></div>
         <input type="checkbox" id="autoApproveTools"><span class="track"></span>
-      </div>
+      </label>
     </div>
 
     <div class="card">
@@ -651,6 +651,23 @@
     toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
   }
 
+  // ---------- 未保存标记 ----------
+  // 开关、下拉、输入框任何一处改动都给保存按钮挂上「有改动」，点完立刻能看出自己点到了。
+  var dirty = false;
+  function markDirty() {
+    if (dirty) return;
+    dirty = true;
+    var btn = $('save');
+    if (btn) btn.textContent = '保存设置 · 有改动';
+  }
+  function clearDirty() {
+    dirty = false;
+    var btn = $('save');
+    if (btn) btn.textContent = '保存设置';
+  }
+  document.addEventListener('change', markDirty, true);
+  document.addEventListener('input', markDirty, true);
+
   // ---------- 顶部分段导航 ----------
   var tabs = document.querySelectorAll('.tabs button');
   function showView(name) {
@@ -691,7 +708,12 @@
     $('customWrap').style.display = value === 'custom' ? '' : 'none';
   }
   personaButtons.forEach(function (btn) {
-    btn.addEventListener('click', function () { syncPersona(btn.dataset.value); });
+    btn.addEventListener('click', function () {
+      syncPersona(btn.dataset.value);
+      markDirty();
+      var nameEl = btn.querySelector('b');
+      toast('人设已选：' + (nameEl ? nameEl.textContent : btn.dataset.value) + '，保存后生效');
+    });
   });
 
   // ---------- 步进器 ----------
@@ -835,13 +857,14 @@
     invoke('ui.config.save', payload()).then(function (r) {
       $('appSecret').value = '';
       fill(r);
+      clearDirty();
       refreshLogs();
       toast('设置已保存', 'ok');
     }).catch(function (e) {
       toast('保存失败：' + e.message, 'bad');
     }).then(function () {
       btn.disabled = false;
-      btn.textContent = '保存设置';
+      btn.textContent = dirty ? '保存设置 · 有改动' : '保存设置';
     });
   };
 
@@ -858,19 +881,32 @@
 
   $('connect').onclick = function () {
     var btn = this;
+    // 连接要建长连 + 拉机器人信息，耗时可能十几秒：先把按钮改成「连接中」，
+    // 否则点下去界面不动，看起来像没反应。
     btn.disabled = true;
+    btn.textContent = '连接中…';
+    toast('正在连接…');
     invoke('ui.connect', {}).then(function (r) {
       if (!r.ok) toast('连接失败：' + r.error, 'bad');
-      else toast('正在连接…');
-      refresh();
+      else toast('已发起连接', 'ok');
+      return refresh();
     }).catch(function (e) {
       toast('连接失败：' + e.message, 'bad');
-    }).then(function () { btn.disabled = false; });
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '连接';
+    });
   };
 
   $('disconnect').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '断开中…';
     invoke('ui.disconnect', {}).then(refresh).catch(function (e) {
       toast('断开失败：' + e.message, 'bad');
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '断开';
     });
   };
 
