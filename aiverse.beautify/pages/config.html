@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外观微调</title>
+<link rel="stylesheet" href="/__aicode/ui.css">
+<style>
+  main { display: flex; flex-direction: column; gap: 12px; max-width: 860px; margin: 0 auto; padding: 12px 16px 28px; }
+  .card { padding: 14px 16px; }
+  .card h2 { margin: 0 0 10px; font-size: calc(15px * var(--aiverse-font-scale, 1)); font-weight: 600; }
+  .hint { margin: 0 0 10px; color: var(--aiverse-on-surface-variant); font-size: calc(13px * var(--aiverse-font-scale, 1)); line-height: 1.6; }
+  .hint:last-child { margin-bottom: 0; }
+  code { font-family: var(--aiverse-font-mono); font-size: 12px; }
+
+  /* 预设横排 */
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip { min-height: var(--aiverse-touch-target, 40px); padding: 0 14px; border-radius: 999px; border: 1px solid var(--aiverse-outline, rgba(0,0,0,.16)); background: transparent; color: var(--aiverse-on-surface); font-size: 13.5px; }
+  .chip[data-active="1"] { border-color: var(--aiverse-primary); background: var(--aiverse-primary-soft); color: var(--aiverse-primary); font-weight: 600; }
+
+  /* 滑块行：标签 / 数值 / 轨道 */
+  .slider-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 7px 0; }
+  .slider-row + .slider-row { border-top: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.06)); }
+  .slider-row label { font-size: calc(14px * var(--aiverse-font-scale, 1)); }
+  .slider-row output { font-variant-numeric: tabular-nums; font-size: calc(13px * var(--aiverse-font-scale, 1)); color: var(--aiverse-primary); min-width: 3.4em; text-align: right; }
+  .slider-row input[type=range] { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; accent-color: var(--aiverse-primary); }
+  .slider-row[data-off="1"] { opacity: .45; }
+
+  /* 可开关的项（输入框高度 / 阴影 / 颜色） */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
+  .toggle-row + .toggle-row, .toggle-row + .slider-row { border-top: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.06)); }
+  .toggle-row span { font-size: calc(14px * var(--aiverse-font-scale, 1)); }
+
+  select, input[type=text] {
+    min-height: 36px; padding: 0 8px; border-radius: 9px; font-size: 13px;
+    border: 1px solid var(--aiverse-text-field-border, var(--aiverse-outline, rgba(0,0,0,.16)));
+    background: var(--aiverse-surface, #fff); color: var(--aiverse-on-surface, #111);
+  }
+  .color-row { display: grid; grid-template-columns: 1fr 108px 96px; gap: 8px; align-items: center; padding: 8px 0; }
+  .color-row + .color-row { border-top: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.06)); }
+  .color-row span { font-size: calc(13.5px * var(--aiverse-font-scale, 1)); }
+  .color-row[data-off="1"] { opacity: .5; }
+
+  /* 预览：在页内复刻一小块聊天界面，按当前值近似呈现 */
+  .preview { position: relative; border-radius: var(--pv-card, 12px); overflow: hidden; border: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.08)); background: var(--aiverse-page-bg, #f5f5f5); }
+  .pv-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 12.5px; border-radius: 0; }
+  .pv-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+  .pv-ai, .pv-user { max-width: 78%; padding: 8px 11px; font-size: 12.5px; line-height: 1.5; }
+  .pv-ai { align-self: flex-start; background: var(--aiverse-surface-variant, #ececec); color: var(--aiverse-on-surface, #111); }
+  .pv-user { align-self: flex-end; }
+  .pv-thumb { width: 64px; height: 42px; align-self: flex-start; background: linear-gradient(135deg, var(--aiverse-primary-soft), var(--aiverse-tertiary-soft)); }
+  .pv-input { display: flex; align-items: center; padding: 0 12px; font-size: 12.5px; color: var(--aiverse-on-surface-variant); background: var(--aiverse-surface, #fff); }
+  .pv-drawer { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; font-size: 12px; }
+  .pv-foot { display: flex; gap: 8px; align-items: center; padding: 8px 12px 10px; }
+  .pv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--aiverse-primary); }
+  .pv-btn { padding: 4px 10px; font-size: 12px; color: var(--aiverse-on-primary, #fff); background: var(--aiverse-primary); }
+  .pv-ok { padding: 4px 10px; font-size: 12px; border: 1px solid var(--aiverse-outline, rgba(0,0,0,.2)); color: var(--aiverse-on-surface); }
+
+  .foot { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .foot .grow { flex: 1; color: var(--aiverse-on-surface-variant); font-size: calc(12.5px * var(--aiverse-font-scale, 1)); line-height: 1.5; }
+  .danger { color: var(--aiverse-error); border-color: var(--aiverse-error); }
+  .warn { border-left: 3px solid var(--aiverse-warning); }
+</style>
+</head>
+<body>
+<main>
+  <header class="aicode-page-header">
+    <h1 class="aicode-page-title">外观微调</h1>
+    <span class="aicode-badge" id="status">读取中…</span>
+  </header>
+
+  <!-- 宿主 < 1.0.8 时没有 style.* 桥，这里给出明确结论而不是让滑块拖了没反应 -->
+  <section class="aicode-card card warn" id="unsupported" hidden>
+    <h2>当前版本还不支持实时调外观</h2>
+    <p class="hint">页面桥的 <code>aicode.style.*</code> 需要 AiVerse 1.0.8 及以上。现在装的是旧版本，滑块改了也不会生效，先升级再来。升级前仍可在「设置 → 外观」里调圆角、气泡透明度与界面密度。</p>
+  </section>
+
+  <section class="aicode-card card">
+    <div class="presets" id="presets">
+      <button class="chip" data-preset="standard">标准</button>
+      <button class="chip" data-preset="tight">紧致</button>
+      <button class="chip" data-preset="round">圆润</button>
+      <button class="chip" data-preset="glass">玻璃</button>
+    </div>
+    <div class="preview" id="preview">
+      <div class="pv-bar" id="pv-bar"><span>AiVerse</span><span class="pv-dot" id="pv-dot"></span></div>
+      <div class="pv-body">
+        <div class="pv-drawer" id="pv-drawer"><span>设置</span><span>插件</span></div>
+        <div class="pv-ai" id="pv-ai">调完松手就生效，不用重启。</div>
+        <div class="pv-thumb" id="pv-thumb"></div>
+        <div class="pv-user" id="pv-user">圆角、透明度、颜色都能拖</div>
+      </div>
+      <div class="pv-foot">
+        <div class="pv-input" id="pv-input">发消息…</div>
+      </div>
+      <div class="pv-foot" style="padding-top:0">
+        <span class="pv-btn" id="pv-btn">发送</span>
+        <span class="pv-ok" id="pv-ok">取消</span>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:10px">预览是页内近似：真机上还会受背景图、蒙版与模糊影响。</p>
+  </section>
+
+  <section class="aicode-card card">
+    <h2>圆角</h2>
+    <p class="hint">单位 dp，0–48。0 是直角，48 接近胶囊。</p>
+    <div id="radius-rows"></div>
+  </section>
+
+  <section class="aicode-card card">
+    <h2>透明度</h2>
+    <p class="hint">百分比，10–100。100 完全不透明；调低后透出背景图，文字与描边保持清晰。</p>
+    <div id="opacity-rows"></div>
+  </section>
+
+  <section class="aicode-card card">
+    <h2>输入框</h2>
+    <div class="toggle-row">
+      <span>最小高度</span>
+      <input type="checkbox" id="min-height-on">
+    </div>
+    <div class="slider-row" id="min-height-row" data-off="1">
+      <label for="chatInputMinHeight">高度上限 160dp</label>
+      <output id="chatInputMinHeight-out">跟随默认</output>
+      <input type="range" id="chatInputMinHeight" min="0" max="160" step="2" value="48" disabled>
+    </div>
+    <div class="toggle-row">
+      <span>自定义阴影</span>
+      <input type="checkbox" id="shadow-on">
+    </div>
+    <div class="slider-row" id="shadow-row" data-off="1">
+      <label for="chatInputShadow">阴影强度上限 40dp</label>
+      <output id="chatInputShadow-out">跟随默认</output>
+      <input type="range" id="chatInputShadow" min="0" max="40" step="1" value="10" disabled>
+    </div>
+  </section>
+
+  <section class="aicode-card card">
+    <h2>颜色</h2>
+    <p class="hint">默认「跟随主题」：不写这一项，交给配色方案决定。选语义令牌名会随明暗模式自动变；也可以直接填 <code>#RRGGBB</code> 或 <code>#AARRGGBB</code>。</p>
+    <div id="color-rows"></div>
+  </section>
+
+  <section class="aicode-card card foot">
+    <div class="grow" id="foot-note">改动会立刻写进本插件的数据目录，停用插件即恢复原样。</div>
+    <button class="aicode-button danger" id="reset">重置</button>
+  </section>
+</main>
+
+<script src="/__aicode/aicode.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---- 令牌清单：字段名与取值必须和宿主清单的 contributes.styleTokens 完全一致 ----
+  var RADIUS = [
+    ['chatInputRadius', '聊天输入框', 12],
+    ['cardRadius', '卡片', 12],
+    ['buttonRadius', '按钮', 10],
+    ['fieldRadius', '输入框 / 文本域', 12],
+    ['bubbleRadius', '聊天气泡', 10],
+    ['imageRadius', '图片', 12]
+  ];
+  var OPACITY = [
+    ['userBubbleOpacity', '使用者气泡', 100],
+    ['assistantBubbleOpacity', 'AI 气泡', 100],
+    ['chatPanelOpacity', '聊天面板（输入框、悬浮面板）', 100],
+    ['topBarOpacity', '聊天顶栏', 100],
+    ['drawerOpacity', '侧栏', 100]
+  ];
+  // [字段, 标签, 预览默认使用的语义令牌]
+  var COLORS = [
+    ['bubbleUserColor', '使用者气泡底色', 'primary'],
+    ['bubbleUserTextColor', '使用者气泡文字', 'onPrimary'],
+    ['topBarColor', '聊天顶栏底色', 'surface'],
+    ['topBarTextColor', '聊天顶栏文字', 'onSurface'],
+    ['drawerColor', '侧栏底色', 'surface'],
+    ['drawerTextColor', '侧栏文字', 'onSurface'],
+    ['iconColor', '图标颜色', 'onSurfaceVariant']
+  ];
+  var SEMANTIC = ['primary', 'onPrimary', 'secondary', 'tertiary', 'surface', 'surfaceVariant',
+    'background', 'onSurface', 'onSurfaceVariant', 'outline', 'error', 'success', 'warning',
+    'info', 'cardSurface', 'pageBackground'];
+
+  // 语义令牌 → 页面主题变量。theme.css 里没有的（secondary / info / background）预览时回退主色，
+  // 只影响这块预览，真机上由宿主自己解析。
+  var CSS_VAR = {
+    primary: 'primary', onPrimary: 'on-primary', secondary: 'primary', tertiary: 'tertiary',
+    surface: 'surface', surfaceVariant: 'surface-variant', background: 'page-bg',
+    onSurface: 'on-surface', onSurfaceVariant: 'on-surface-variant', outline: 'outline',
+    error: 'error', success: 'success', warning: 'warning', info: 'primary',
+    cardSurface: 'card-surface', pageBackground: 'page-bg'
+  };
+
+  var PRESETS = {
+    // 标准：基本等于宿主默认，清掉额外项
+    standard: {},
+    tight: {
+      chatInputRadius: 8, cardRadius: 8, buttonRadius: 6, fieldRadius: 8,
+      bubbleRadius: 6, imageRadius: 8, chatInputMinHeight: 44, chatInputShadow: 0
+    },
+    round: {
+      chatInputRadius: 22, cardRadius: 20, buttonRadius: 18, fieldRadius: 20,
+      bubbleRadius: 20, imageRadius: 18
+    },
+    glass: {
+      chatInputRadius: 20, cardRadius: 18, buttonRadius: 16, fieldRadius: 18,
+      bubbleRadius: 18, imageRadius: 16,
+      userBubbleOpacity: 85, assistantBubbleOpacity: 88, chatPanelOpacity: 80,
+      topBarOpacity: 90, drawerOpacity: 92
+    }
+  };
+
+  var tokenState = {};       // 已写入的字段（缺省 = 跟随默认 / 跟随主题）
+  var timer = null;
+  var supported = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function val(key, fallback) {
+    return Object.prototype.hasOwnProperty.call(tokenState, key) ? tokenState[key] : fallback;
+  }
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+
+  // ---- 构建控件 ----
+  function buildSliders(container, defs, min, max, step, unit) {
+    defs.forEach(function (def) {
+      var key = def[0], label = def[1];
+      var row = document.createElement('div');
+      row.className = 'slider-row';
+      row.innerHTML =
+        '<label for="' + key + '">' + label + '</label>' +
+        '<output id="' + key + '-out"></output>' +
+        '<input type="range" id="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '">';
+      container.appendChild(row);
+      var input = row.querySelector('input');
+      input.addEventListener('input', function () {
+        tokenState[key] = parseInt(input.value, 10);
+        markPreset(-1);
+        render();
+        schedule();
+      });
+    });
+  }
+
+  function buildColors() {
+    var host = $('color-rows');
+    COLORS.forEach(function (def) {
+      var key = def[0], label = def[1];
+      var row = document.createElement('div');
+      row.className = 'color-row';
+      var options = ['<option value="">跟随主题</option>']
+        .concat(SEMANTIC.map(function (name) {
+          return '<option value="' + name + '">' + name + '</option>';
+        }))
+        .join('');
+      row.innerHTML =
+        '<span>' + label + '</span>' +
+        '<select id="' + key + '-select">' + options + '</select>' +
+        '<input type="text" id="' + key + '-hex" placeholder="#RRGGBB" spellcheck="false">';
+      host.appendChild(row);
+
+      row.querySelector('select').addEventListener('change', function (e) {
+        if (e.target.value) tokenState[key] = e.target.value;
+        else delete tokenState[key];
+        markPreset(-1);
+        render();
+        schedule();
+      });
+      row.querySelector('input').addEventListener('input', function (e) {
+        var text = e.target.value.trim();
+        if (!text) {
+          // 清空文本框：交回给下拉框决定
+          if (/^#/.test(String(val(key, '')))) delete tokenState[key];
+        } else if (/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(text)) {
+          tokenState[key] = text;
+        } else {
+          return;   // 还没写完，先不动宿主
+        }
+        markPreset(-1);
+        render();
+        schedule();
+      });
+    });
+  }
+
+  // ---- 渲染：控件回填 + 预览 ----
+  function renderSlider(key, fallback, unit) {
+    var input = $(key);
+    if (!input) return;
+    var current = clamp(parseInt(val(key, fallback), 10) || 0, +input.min, +input.max);
+    input.value = current;
+    $(key + '-out').textContent = current + unit;
+  }
+
+  function render() {
+    RADIUS.forEach(function (def) { renderSlider(def[0], def[2], 'dp'); });
+    OPACITY.forEach(function (def) { renderSlider(def[0], def[2], '%'); });
+
+    var hasMin = Object.prototype.hasOwnProperty.call(tokenState, 'chatInputMinHeight');
+    $('min-height-on').checked = hasMin;
+    $('chatInputMinHeight').disabled = !hasMin;
+    $('min-height-row').setAttribute('data-off', hasMin ? '0' : '1');
+    if (hasMin) {
+      $('chatInputMinHeight').value = clamp(tokenState.chatInputMinHeight, 0, 160);
+      $('chatInputMinHeight-out').textContent = $('chatInputMinHeight').value + 'dp';
+    } else {
+      $('chatInputMinHeight-out').textContent = '跟随默认';
+    }
+
+    var hasShadow = Object.prototype.hasOwnProperty.call(tokenState, 'chatInputShadow');
+    $('shadow-on').checked = hasShadow;
+    $('chatInputShadow').disabled = !hasShadow;
+    $('shadow-row').setAttribute('data-off', hasShadow ? '0' : '1');
+    if (hasShadow) {
+      $('chatInputShadow').value = clamp(tokenState.chatInputShadow, 0, 40);
+      $('chatInputShadow-out').textContent = $('chatInputShadow').value + 'dp';
+    } else {
+      $('chatInputShadow-out').textContent = '跟随默认';
+    }
+
+    COLORS.forEach(function (def) {
+      var key = def[0];
+      var raw = val(key, '');
+      var select = $(key + '-select'), hex = $(key + '-hex');
+      if (!select || !hex) return;
+      var isHex = /^#/.test(String(raw));
+      select.value = isHex ? '' : String(raw || '');
+      hex.value = isHex ? raw : '';
+      var row = select.parentNode;
+      row.setAttribute('data-off', raw ? '0' : '1');
+    });
+
+    renderPreview();
+  }
+
+  function cssColor(value, fallbackToken) {
+    var raw = value || fallbackToken;
+    if (/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw)) {
+      // 宿主用 #AARRGGBB（Android 顺序），预览要转成 CSS 的 #RRGGBBAA
+      if (raw.length === 9) return '#' + raw.slice(3) + raw.slice(1, 3);
+      return raw;
+    }
+    return 'var(--aiverse-' + (CSS_VAR[raw] || 'primary') + ')';
+  }
+
+  function renderPreview() {
+    var preview = $('preview');
+    var set = function (name, value) { preview.style.setProperty(name, value); };
+
+    set('--pv-card', val('cardRadius', 12) + 'px');
+    $('pv-ai').style.borderRadius = val('bubbleRadius', 10) + 'px';
+    var user = $('pv-user');
+    user.style.borderRadius = val('bubbleRadius', 10) + 'px';
+    user.style.background = cssColor(val('bubbleUserColor', ''), 'primary');
+    user.style.color = cssColor(val('bubbleUserTextColor', ''), 'onPrimary');
+    user.style.opacity = (val('userBubbleOpacity', 100) / 100);
+    $('pv-ai').style.opacity = (val('assistantBubbleOpacity', 100) / 100);
+    $('pv-thumb').style.borderRadius = val('imageRadius', 12) + 'px';
+    $('pv-btn').style.borderRadius = val('buttonRadius', 10) + 'px';
+    $('pv-ok').style.borderRadius = val('buttonRadius', 10) + 'px';
+
+    var bar = $('pv-bar');
+    bar.style.background = val('topBarColor', '') ? cssColor(val('topBarColor', ''), 'surface') : 'transparent';
+    bar.style.color = val('topBarTextColor', '') ? cssColor(val('topBarTextColor', ''), 'onSurface') : 'inherit';
+    bar.style.opacity = (val('topBarOpacity', 100) / 100);
+    bar.style.borderRadius = val('cardRadius', 12) + 'px ' + val('cardRadius', 12) + 'px 0 0';
+
+    var drawer = $('pv-drawer');
+    drawer.style.background = val('drawerColor', '') ? cssColor(val('drawerColor', ''), 'surface') : 'var(--aiverse-surface-variant)';
+    drawer.style.color = val('drawerTextColor', '') ? cssColor(val('drawerTextColor', ''), 'onSurface') : 'var(--aiverse-on-surface)';
+    drawer.style.opacity = (val('drawerOpacity', 100) / 100);
+    drawer.style.borderRadius = val('cardRadius', 12) + 'px';
+
+    var input = $('pv-input');
+    input.style.borderRadius = val('chatInputRadius', 12) + 'px';
+    input.style.minHeight = (val('chatInputMinHeight', 44)) + 'px';
+    input.style.boxShadow = val('chatInputShadow', 0) > 0
+      ? '0 ' + val('chatInputShadow', 0) + 'px ' + (val('chatInputShadow', 0) * 2) + 'px rgba(0,0,0,.18)'
+      : 'none';
+    // 面板透明度只压输入框与悬浮面板，这里近似成整块
+    input.style.opacity = (val('chatPanelOpacity', 100) / 100);
+
+    var icon = cssColor(val('iconColor', ''), 'onSurfaceVariant');
+    $('pv-dot').style.background = icon;
+  }
+
+  // ---- 写回宿主 ----
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(flush, 140);
+  }
+
+  function flush() {
+    clearTimeout(timer);
+    timer = null;
+    if (!supported) return;
+    var payload = {};
+    Object.keys(tokenState).forEach(function (key) { payload[key] = tokenState[key]; });
+    setStatus('保存中…');
+    aicode.style.setTokens(payload).then(function () {
+      setStatus('已生效');
+    }).catch(function (e) {
+      setStatus('失败：' + (e && e.message ? e.message : e), true);
+    });
+  }
+
+  function setStatus(text, bad) {
+    var badge = $('status');
+    badge.textContent = text;
+    badge.style.color = bad ? 'var(--aiverse-error)' : '';
+  }
+
+  function markPreset(which) {
+    var chips = $('presets').querySelectorAll('.chip');
+    for (var i = 0; i < chips.length; i += 1) {
+      chips[i].setAttribute('data-active', chips[i].getAttribute('data-preset') === which ? '1' : '0');
+    }
+  }
+
+  function detectPreset() {
+    var keys = Object.keys(tokenState);
+    var found = -1;
+    Object.keys(PRESETS).forEach(function (name) {
+      var preset = PRESETS[name];
+      var presetKeys = Object.keys(preset);
+      if (keys.length !== presetKeys.length) return;
+      var same = presetKeys.every(function (key) { return preset[key] === tokenState[key]; });
+      if (same) found = name;
+    });
+    markPreset(found);
+  }
+
+  // ---- 事件 ----
+  function bindFormEvents() {
+    $('min-height-on').addEventListener('change', function (e) {
+      if (e.target.checked) tokenState.chatInputMinHeight = parseInt($('chatInputMinHeight').value, 10) || 48;
+      else delete tokenState.chatInputMinHeight;
+      markPreset(-1);
+      render();
+      flush();
+    });
+    $('chatInputMinHeight').addEventListener('input', function (e) {
+      tokenState.chatInputMinHeight = parseInt(e.target.value, 10);
+      render();
+      schedule();
+    });
+    $('shadow-on').addEventListener('change', function (e) {
+      if (e.target.checked) tokenState.chatInputShadow = parseInt($('chatInputShadow').value, 10) || 0;
+      else delete tokenState.chatInputShadow;
+      markPreset(-1);
+      render();
+      flush();
+    });
+    $('chatInputShadow').addEventListener('input', function (e) {
+      tokenState.chatInputShadow = parseInt(e.target.value, 10);
+      render();
+      schedule();
+    });
+
+    $('presets').addEventListener('click', function (e) {
+      var button = e.target.closest('.chip');
+      if (!button) return;
+      var name = button.getAttribute('data-preset');
+      tokenState = JSON.parse(JSON.stringify(PRESETS[name] || {}));
+      markPreset(name);
+      render();
+      flush();
+    });
+
+    $('reset').addEventListener('click', function () {
+      tokenState = {};
+      markPreset(-1);
+      render();
+      if (!supported) return;
+      setStatus('恢复中…');
+      aicode.style.clearTokens().then(function () {
+        setStatus('已恢复默认');
+      }).catch(function (e) {
+        setStatus('失败：' + (e && e.message ? e.message : e), true);
+      });
+    });
+  }
+
+  // ---- 启动 ----
+  var booted = false;
+
+  function boot() {
+    if (booted) return;   // 页面可能被重复派发 DOMContentLoaded，控件只建一次
+    booted = true;
+    buildSliders($('radius-rows'), RADIUS, 0, 48, 1, 'dp');
+    buildSliders($('opacity-rows'), OPACITY, 10, 100, 1, '%');
+    buildColors();
+    bindFormEvents();
+
+    supported = !!(window.aicode && aicode.style && typeof aicode.style.setTokens === 'function');
+    if (!supported) {
+      $('unsupported').hidden = false;
+      setStatus('需要 1.0.8+', true);
+      render();
+      return;
+    }
+
+    aicode.style.getTokens().then(function (result) {
+      tokenState = Object.assign({}, (result && result.tokens) || {});
+      render();
+      detectPreset();
+      setStatus('已读取');
+    }).catch(function (e) {
+      setStatus('读取失败：' + (e && e.message ? e.message : e), true);
+      render();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
