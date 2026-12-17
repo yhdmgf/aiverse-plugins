@@ -21,34 +21,6 @@ https://raw.githubusercontent.com/yhdmgf/aiverseRules/main/index.json
 索引里收录三类插件：本仓库自研插件（`aiverse.*`）、上游 AiCode 官方插件（`jieapi.*`，走其 Release），
 以及其他作者投放到商店的插件（含 Nox 商店的直链包，`package_url` 直接指包地址）。
 
-## 仓库结构
-
-```text
-.
-├── aiverse.scientific-mode/      # 每个插件一个目录
-│   ├── plugin.json               # 插件清单：id / version / runtime / contributes
-│   ├── dist/                     # 运行时脚本
-│   └── ...
-├── aiverse.doubao-gateway/
-├── aiverse.qq-bot/
-├── scripts/
-│   └── package_plugin.py         # 打包脚本
-└── .github/
-    └── workflows/
-        └── release-plugin.yml    # 打 tag 自动打包并发 Release
-```
-
-## 当前插件
-
-| 目录 | 插件 id | 版本 |
-| --- | --- | --- |
-| `aiverse.scientific-mode` | `aiverse.scientific-mode` | 1.0.6 |
-| `aiverse.doubao-gateway` | `aiverse.doubao-gateway` | 1.1.1 |
-| `aiverse.qq-bot` | `aiverse.qq-bot` | 0.2.0 |
-
-本仓库只保留自研插件。dev-tools、后台审批、小浣熊网关、env-deps、github-mcp 等非自研插件已下线，
-对应目录、tag、Release 资产一并移除，安装请走上游分发渠道。
-
 ## 发版流程
 
 1. 改插件目录下 `plugin.json` 的 `version`；
