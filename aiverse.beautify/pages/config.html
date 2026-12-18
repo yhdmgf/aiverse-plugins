@@ -74,10 +74,10 @@
     <span class="aicode-badge" id="status">读取中…</span>
   </header>
 
-  <!-- 宿主 < 1.0.8 时没有 style.* 桥，这里给出明确结论而不是让滑块拖了没反应 -->
+  <!-- 宿主 < 1.0.7 时没有 style.* 桥，这里给出明确结论而不是让滑块拖了没反应 -->
   <section class="aicode-card card warn" id="unsupported" hidden>
     <h2>当前版本还不支持实时调外观</h2>
-    <p class="hint">页面桥的 <code>aicode.style.*</code> 需要 AiVerse 1.0.8 及以上。现在装的是旧版本，滑块改了也不会生效，先升级再来。升级前仍可在「设置 → 外观」里调圆角、气泡透明度与界面密度。</p>
+    <p class="hint">页面桥的 <code>aicode.style.*</code> 需要 AiVerse 1.0.7 及以上。现在装的是旧版本，滑块改了也不会生效，先升级再来。升级前仍可在「设置 → 外观」里调圆角、气泡透明度与界面密度。</p>
   </section>
 
   <section class="aicode-card card">
@@ -551,7 +551,7 @@
     supported = !!(window.aicode && aicode.style && typeof aicode.style.setTokens === 'function');
     if (!supported) {
       $('unsupported').hidden = false;
-      setStatus('需要 1.0.8+', true);
+      setStatus('需要 1.0.7+', true);
       render();
       return;
     }
