@@ -4,9 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>通用破甲</title>
-  <link rel="stylesheet" href="/__aicode/ui.css">
+  <link rel="stylesheet" href="/__aicode/theme.css">
   <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--aiverse-page-bg, transparent); color: var(--aiverse-on-surface, inherit); font-family: var(--aiverse-font-sans, system-ui, sans-serif); }
     main { display: flex; flex-direction: column; gap: 12px; max-width: 860px; margin: 0 auto; padding: 12px 16px 36px; }
+    .aicode-page-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 4px; background: var(--aiverse-page-bg, transparent); }
+    .aicode-page-title { flex: 1; min-width: 0; margin: 0; font-size: calc(22px * var(--aiverse-font-scale, 1)); font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .aicode-badge { display: inline-flex; align-items: center; flex: none; height: 20px; padding: 0 6px; border-radius: 6px; background: var(--aiverse-surface-variant); color: var(--aiverse-on-surface-variant); font-size: calc(11px * var(--aiverse-font-scale, 1)); font-weight: 500; line-height: 1; white-space: nowrap; }
+    .aicode-card { background: var(--aiverse-card-surface, rgba(127,127,127,.08)); border-radius: var(--aiverse-radius-md, 12px); }
+    .aicode-button { min-height: var(--aiverse-touch-target, 44px); padding: 0 16px; border: 1px solid var(--aiverse-subtle-border, rgba(127,127,127,.25)); border-radius: var(--aiverse-radius-sm, 8px); background: var(--aiverse-surface-variant); color: var(--aiverse-on-surface); font: inherit; font-size: calc(15px * var(--aiverse-font-scale, 1)); cursor: pointer; }
+    .aicode-button:disabled { opacity: .5; cursor: default; }
+    .aicode-button-primary { border-color: transparent; background: var(--aiverse-primary); color: var(--aiverse-on-primary); }
     .card { padding: 12px 16px; }
     .card h2 { margin: 0 0 8px; font-size: calc(16px * var(--aiverse-font-scale, 1)); }
     .card p { margin: 0 0 8px; color: var(--aiverse-on-surface-variant); font-size: calc(14px * var(--aiverse-font-scale, 1)); line-height: 1.6; }

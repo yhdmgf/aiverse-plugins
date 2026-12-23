@@ -5,7 +5,7 @@
 		"default": "AiVerse Plugin Dev",
 		"zh-CN": "AiVerse 插件开发"
 	},
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"publisher": "aiverse",
 	"repository": "https://github.com/yhdmgf/aiverse-plugins",
 	"description": {
