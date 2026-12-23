@@ -169,11 +169,11 @@ async function api(handler, args) {
 }
 
 // 通用桥接调用：新版 SDK 有 aicode.call 就用它；旧版 SDK 没有导出 call，走原始协议
-// （__aiverseBridge.postMessage + __aiverseResolve 回包 { ok, data } / { ok:false, error }）。
+// （__aicodeBridge.postMessage + __aicodeResolve 回包 { ok, data } / { ok:false, error }）。
 var _pending = {};
 var _nextId = 1;
-var _origResolve = window.__aiverseResolve;
-window.__aiverseResolve = function (id, payload) {
+var _origResolve = window.__aicodeResolve;
+window.__aicodeResolve = function (id, payload) {
   var entry = _pending[id];
   if (!entry) { if (typeof _origResolve === 'function') return _origResolve(id, payload); return; }
   delete _pending[id];
@@ -186,7 +186,7 @@ window.__aiverseResolve = function (id, payload) {
 function bridgeCall(method, params) {
   if (window.aicode && typeof aicode.call === 'function') return aicode.call(method, params || {});
   return new Promise(function (resolve, reject) {
-    var bridge = window.__aiverseBridge;
+    var bridge = window.__aicodeBridge;
     if (!bridge) { reject(new Error('aicode bridge unavailable')); return; }
     var id = 'cfg-' + (_nextId++);
     _pending[id] = { resolve: resolve, reject: reject };
