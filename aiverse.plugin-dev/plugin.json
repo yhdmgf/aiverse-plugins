@@ -5,7 +5,7 @@
 		"default": "AiVerse Plugin Dev",
 		"zh-CN": "AiVerse 插件开发"
 	},
-	"version": "1.0.3",
+	"version": "1.0.4",
 	"publisher": "aiverse",
 	"repository": "https://github.com/yhdmgf/aiverse-plugins",
 	"description": {
@@ -23,7 +23,19 @@
 				"file": "skills/network.md"
 			}
 		],
+		"hooks": [
+			{
+				"id": "app-started",
+				"event": "app.started",
+				"handler": "hooks.appStarted"
+			}
+		],
 		"configPage": "pages/config.html"
 	},
-	"icon": "assets/icon.png"
+	"icon": "assets/icon.png",
+	"runtime": {
+		"type": "javascript",
+		"entry": "dist/main.js",
+		"resident": true
+	}
 }
