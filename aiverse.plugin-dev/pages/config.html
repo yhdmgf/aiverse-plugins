@@ -41,6 +41,21 @@
 		</section>
 
 		<section class="card">
+			<span class="label">规则版本</span>
+			<div class="env">
+				<div class="env-item"><span>当前正在使用</span><span class="val" id="localVersion">检测中…</span></div>
+				<div class="env-item"><span>云端版本</span><span class="val" id="remoteVersion">检测中…</span></div>
+			</div>
+			<div class="row" style="justify-content:space-between">
+				<span id="versionState" class="status">正在检测版本…</span>
+				<div class="row">
+					<button id="updateNow" type="button" style="display:none;min-height:36px;padding:0 12px;font-size:13px">更新</button>
+					<button id="checkUpdate" class="secondary" type="button" style="min-height:36px;padding:0 12px;font-size:13px">检查更新</button>
+				</div>
+			</div>
+		</section>
+
+		<section class="card">
 			<span class="label">环境检测</span>
 			<div id="env" class="env"><div class="label" id="envHint">请先点击「检测」按钮检测运行环境（node / npm / npx）。</div></div>
 			<div id="envBanner" class="banner"></div>
@@ -126,6 +141,17 @@ command -v node && node -v && command -v npx && npx -v`;
 		const $envBanner = document.getElementById("envBanner");
 		const $missingCard = document.getElementById("missingCard");
 		const $missingList = document.getElementById("missingList");
+		const $localVersion = document.getElementById("localVersion");
+		const $remoteVersion = document.getElementById("remoteVersion");
+		const $versionState = document.getElementById("versionState");
+		const $checkUpdate = document.getElementById("checkUpdate");
+		const $updateNow = document.getElementById("updateNow");
+
+		const REMOTE_SKILL_URLS = [
+			"https://raw.githubusercontent.com/yhdmgf/aiverse-plugin-skill/main/skills/aiverse-plugin-skill/SKILL.md",
+			"https://cdn.jsdelivr.net/gh/yhdmgf/aiverse-plugin-skill@main/skills/aiverse-plugin-skill/SKILL.md",
+		];
+		const LOCAL_SKILL_PATH = "~/.aiverse/skills/aiverse-plugin-skill/SKILL.md";
 
 		$cmd.textContent = SCRIPT;
 
@@ -151,6 +177,96 @@ command -v node && node -v && command -v npx && npx -v`;
 		function setStatus(text, cls) {
 			$status.textContent = text;
 			$status.className = "status" + (cls ? " " + cls : "");
+		}
+
+		function setVersionState(text, cls) {
+			$versionState.textContent = text;
+			$versionState.className = "status" + (cls ? " " + cls : "");
+		}
+
+		function extractSkillVersion(text) {
+			const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text || ""));
+			if (!frontmatter) return "";
+			const match = /^\s*version:\s*["']?([^\s"'#]+)/m.exec(frontmatter[1]);
+			return match ? match[1].trim() : "";
+		}
+
+		function compareVersions(a, b) {
+			const pa = String(a || "").replace(/^v/i, "").split(/[+-]/)[0].split(".").map((n) => parseInt(n, 10) || 0);
+			const pb = String(b || "").replace(/^v/i, "").split(/[+-]/)[0].split(".").map((n) => parseInt(n, 10) || 0);
+			for (let i = 0; i < 3; i++) {
+				const d = (pa[i] || 0) - (pb[i] || 0);
+				if (d !== 0) return d;
+			}
+			return 0;
+		}
+
+		async function fetchLocalVersion() {
+			try {
+				const r = await aicode.fs.read(LOCAL_SKILL_PATH);
+				return extractSkillVersion(r && r.content);
+			} catch (_) {
+				try {
+					const r = await aicode.bash('cat "$HOME/.aiverse/skills/aiverse-plugin-skill/SKILL.md" 2>/dev/null || true', { timeout: 10 });
+					return extractSkillVersion(r && r.output);
+				} catch (_) {
+					return "";
+				}
+			}
+		}
+
+		async function fetchRemoteVersion() {
+			let lastError = null;
+			for (const url of REMOTE_SKILL_URLS) {
+				try {
+					const r = await aicode.http.request({ url, method: "GET", timeout: 15 });
+					if (r && r.status >= 200 && r.status < 300) {
+						const v = extractSkillVersion(r.body || "");
+						if (v) return v;
+					}
+					lastError = new Error("HTTP " + (r && r.status));
+				} catch (e) {
+					lastError = e;
+				}
+			}
+			throw lastError || new Error("无法获取云端版本");
+		}
+
+		let versionChecking = false;
+		let lastToastVersion = "";
+		async function checkVersions(notify) {
+			if (versionChecking) return;
+			versionChecking = true;
+			setVersionState("正在检测版本…", "");
+			try {
+				const [local, remote] = await Promise.all([fetchLocalVersion(), fetchRemoteVersion()]);
+				$localVersion.textContent = local || "未安装";
+				$remoteVersion.textContent = remote || "获取失败";
+				if (!remote) {
+					setVersionState("云端版本获取失败", "err");
+					$updateNow.style.display = "none";
+				} else if (!local) {
+					setVersionState("尚未安装", "warn");
+					$updateNow.style.display = "none";
+				} else if (compareVersions(local, remote) < 0) {
+					setVersionState("可更新到 " + remote, "warn");
+					$updateNow.textContent = "更新到 " + remote;
+					$updateNow.style.display = "";
+					if (notify && lastToastVersion !== remote) {
+						lastToastVersion = remote;
+						aicode.toast("发现新版本 " + remote + "（当前 " + local + "），点击可更新");
+					}
+				} else {
+					setVersionState("已是最新", "ok");
+					$updateNow.style.display = "none";
+				}
+			} catch (e) {
+				$remoteVersion.textContent = "获取失败";
+				setVersionState("版本检测失败：" + (e && e.message ? e.message : String(e)), "err");
+				$updateNow.style.display = "none";
+			} finally {
+				versionChecking = false;
+			}
 		}
 
 		// 去掉终端控制序列（颜色、光标移动、清行、spinner 等），spinner 动画留下的重复行去重
@@ -314,11 +430,19 @@ command -v node && node -v && command -v npx && npx -v`;
 			checkEnv();
 		}
 
-		$run.addEventListener("click", async () => {
+		async function runInstall() {
 			if (busy) return;
 			setStatus("正在安装 / 更新开发规则…");
-			await runWithLog(SCRIPT, "完成：规则已安装到 ~/.aiverse/skills/aiverse-plugin-skill/SKILL.md");
+			const ok = await runWithLog(SCRIPT, "完成：规则已安装到 ~/.aiverse/skills/aiverse-plugin-skill/SKILL.md");
 			setupButtons();
+			if (ok) checkVersions(false);
+		}
+
+		$run.addEventListener("click", runInstall);
+		$updateNow.addEventListener("click", runInstall);
+		$checkUpdate.addEventListener("click", async () => {
+			lastToastVersion = "";
+			await checkVersions(true);
 		});
 
 		$installNode.addEventListener("click", async () => {
@@ -337,6 +461,8 @@ command -v node && node -v && command -v npx && npx -v`;
 
 		// 不自动检测：等用户点「检测」
 		$run.disabled = true;
+		// 打开配置页自动检测本地与云端版本；发现可更新时底部 toast 提示
+		checkVersions(true);
 	</script>
 </body>
 </html>
