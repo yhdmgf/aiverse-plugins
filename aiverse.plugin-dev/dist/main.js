@@ -10,10 +10,7 @@
 const readline = require('node:readline');
 
 const LOCAL_SKILL_PATH = '~/.aiverse/skills/aiverse-plugin-skill/SKILL.md';
-const REMOTE_SKILL_URLS = [
-  'https://raw.githubusercontent.com/yhdmgf/aiverse-plugin-skill/main/skills/aiverse-plugin-skill/SKILL.md',
-  'https://cdn.jsdelivr.net/gh/yhdmgf/aiverse-plugin-skill@main/skills/aiverse-plugin-skill/SKILL.md',
-];
+const REMOTE_SKILL_URL = 'https://raw.githubusercontent.com/yhdmgf/aiverse-plugin-skill/main/skills/aiverse-plugin-skill/SKILL.md';
 const UPDATE_COMMAND = `set -euo pipefail
 
 npx skills add yhdmgf/aiverse-plugin-skill -y -g --copy
@@ -88,20 +85,11 @@ async function readLocalVersion() {
 }
 
 async function fetchRemoteVersion() {
-  let lastError = null;
-  for (const url of REMOTE_SKILL_URLS) {
-    try {
-      const r = await hostCall('host.http.request', { url, method: 'GET', timeout: 15 });
-      if (r && r.status >= 200 && r.status < 300) {
-        const v = extractSkillVersion(r.body || '');
-        if (v) return v;
-      }
-      lastError = new Error('HTTP ' + (r && r.status));
-    } catch (e) {
-      lastError = e;
-    }
-  }
-  throw lastError || new Error('无法获取云端版本');
+  const r = await hostCall('host.http.request', { url: REMOTE_SKILL_URL, method: 'GET', timeout: 15 });
+  if (!r || r.status < 200 || r.status >= 300) throw new Error('HTTP ' + (r && r.status));
+  const v = extractSkillVersion(r.body || '');
+  if (!v) throw new Error('云端 SKILL.md 没有 version');
+  return v;
 }
 
 async function checkAndNotify(payload) {
