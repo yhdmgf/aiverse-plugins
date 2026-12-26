@@ -8,63 +8,63 @@
 <style>
   main { display: flex; flex-direction: column; gap: 12px; max-width: 860px; margin: 0 auto; padding: 12px 16px 28px; }
   .card { padding: 14px 16px; }
-  .card h2 { margin: 0 0 10px; font-size: calc(15px * var(--aiverse-font-scale, 1)); font-weight: 600; }
-  .hint { margin: 0 0 10px; color: var(--aiverse-on-surface-variant); font-size: calc(13px * var(--aiverse-font-scale, 1)); line-height: 1.6; }
+  .card h2 { margin: 0 0 10px; font-size: calc(15px * var(--aicode-font-scale, 1)); font-weight: 600; }
+  .hint { margin: 0 0 10px; color: var(--aicode-on-surface-variant); font-size: calc(13px * var(--aicode-font-scale, 1)); line-height: 1.6; }
   .hint:last-child { margin-bottom: 0; }
-  code { font-family: var(--aiverse-font-mono); font-size: 12px; }
+  code { font-family: var(--aicode-font-mono); font-size: 12px; }
 
   /* 预设横排 */
   .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-  .chip { min-height: var(--aiverse-touch-target, 40px); padding: 0 14px; border-radius: 999px; border: 1px solid var(--aiverse-outline, rgba(0,0,0,.16)); background: transparent; color: var(--aiverse-on-surface); font-size: 13.5px; }
-  .chip[data-active="1"] { border-color: var(--aiverse-primary); background: var(--aiverse-primary-soft); color: var(--aiverse-primary); font-weight: 600; }
+  .chip { min-height: var(--aicode-touch-target, 40px); padding: 0 14px; border-radius: 999px; border: 1px solid var(--aicode-outline, rgba(0,0,0,.16)); background: transparent; color: var(--aicode-on-surface); font-size: 13.5px; }
+  .chip[data-active="1"] { border-color: var(--aicode-primary); background: var(--aicode-primary-soft); color: var(--aicode-primary); font-weight: 600; }
 
   /* 滑块行：标签 / 数值 / 轨道 */
   .slider-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 7px 0; }
-  .slider-row + .slider-row { border-top: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.06)); }
-  .slider-row label { font-size: calc(14px * var(--aiverse-font-scale, 1)); }
-  .slider-row output { font-variant-numeric: tabular-nums; font-size: calc(13px * var(--aiverse-font-scale, 1)); color: var(--aiverse-primary); min-width: 3.4em; text-align: right; }
-  .slider-row input[type=range] { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; accent-color: var(--aiverse-primary); }
+  .slider-row + .slider-row { border-top: 1px solid var(--aicode-outline-soft, rgba(0,0,0,.06)); }
+  .slider-row label { font-size: calc(14px * var(--aicode-font-scale, 1)); }
+  .slider-row output { font-variant-numeric: tabular-nums; font-size: calc(13px * var(--aicode-font-scale, 1)); color: var(--aicode-primary); min-width: 3.4em; text-align: right; }
+  .slider-row input[type=range] { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; accent-color: var(--aicode-primary); }
   .slider-row[data-off="1"] { opacity: .45; }
 
   /* 可开关的项（输入框高度 / 阴影 / 颜色） */
   .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
-  .toggle-row + .toggle-row, .toggle-row + .slider-row { border-top: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.06)); }
-  .toggle-row span { font-size: calc(14px * var(--aiverse-font-scale, 1)); }
+  .toggle-row + .toggle-row, .toggle-row + .slider-row { border-top: 1px solid var(--aicode-outline-soft, rgba(0,0,0,.06)); }
+  .toggle-row span { font-size: calc(14px * var(--aicode-font-scale, 1)); }
 
   select, input[type=text] {
     min-height: 36px; padding: 0 8px; border-radius: 9px; font-size: 13px;
-    border: 1px solid var(--aiverse-text-field-border, var(--aiverse-outline, rgba(0,0,0,.16)));
-    background: var(--aiverse-surface, #fff); color: var(--aiverse-on-surface, #111);
+    border: 1px solid var(--aicode-text-field-border, var(--aicode-outline, rgba(0,0,0,.16)));
+    background: var(--aicode-surface, #fff); color: var(--aicode-on-surface, #111);
   }
   .color-row { display: grid; grid-template-columns: 1fr 108px 96px; gap: 8px; align-items: center; padding: 8px 0; }
-  .color-row + .color-row { border-top: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.06)); }
-  .color-row span { font-size: calc(13.5px * var(--aiverse-font-scale, 1)); }
+  .color-row + .color-row { border-top: 1px solid var(--aicode-outline-soft, rgba(0,0,0,.06)); }
+  .color-row span { font-size: calc(13.5px * var(--aicode-font-scale, 1)); }
   .color-row[data-off="1"] { opacity: .5; }
 
   /* 预览：在页内复刻一小块聊天界面，按当前值近似呈现。吸顶留在视口内，
      滚到下面调颜色 / 圆角时不用滑回顶部；右侧箭头可折叠成一条细栏。 */
-  .preview { position: sticky; top: 72px; z-index: 5; border-radius: var(--pv-card, 12px); overflow: hidden; border: 1px solid var(--aiverse-outline-soft, rgba(0,0,0,.08)); background: var(--aiverse-page-bg, #f5f5f5); }
+  .preview { position: sticky; top: 72px; z-index: 5; border-radius: var(--pv-card, 12px); overflow: hidden; border: 1px solid var(--aicode-outline-soft, rgba(0,0,0,.08)); background: var(--aicode-page-bg, #f5f5f5); }
   .pv-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 12.5px; border-radius: 0; }
   .pv-bar-right { display: inline-flex; align-items: center; gap: 8px; }
-  .pv-fold { border: none; background: transparent; color: var(--aiverse-on-surface-variant); font-size: 14px; line-height: 1; padding: 4px 6px; }
+  .pv-fold { border: none; background: transparent; color: var(--aicode-on-surface-variant); font-size: 14px; line-height: 1; padding: 4px 6px; }
   .preview.collapsed .pv-body, .preview.collapsed .pv-foot { display: none; }
   .preview.collapsed .pv-fold { transform: rotate(180deg); }
   .pv-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
   .pv-ai, .pv-user { max-width: 78%; padding: 7px 10px; font-size: 12px; line-height: 1.5; }
-  .pv-ai { align-self: flex-start; background: var(--aiverse-surface-variant, #ececec); color: var(--aiverse-on-surface, #111); }
+  .pv-ai { align-self: flex-start; background: var(--aicode-surface-variant, #ececec); color: var(--aicode-on-surface, #111); }
   .pv-user { align-self: flex-end; }
-  .pv-thumb { width: 64px; height: 42px; align-self: flex-start; background: linear-gradient(135deg, var(--aiverse-primary-soft), var(--aiverse-tertiary-soft)); }
-  .pv-input { display: flex; align-items: center; padding: 0 12px; font-size: 12.5px; color: var(--aiverse-on-surface-variant); background: var(--aiverse-surface, #fff); }
+  .pv-thumb { width: 64px; height: 42px; align-self: flex-start; background: linear-gradient(135deg, var(--aicode-primary-soft), var(--aicode-tertiary-soft)); }
+  .pv-input { display: flex; align-items: center; padding: 0 12px; font-size: 12.5px; color: var(--aicode-on-surface-variant); background: var(--aicode-surface, #fff); }
   .pv-drawer { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; font-size: 12px; }
   .pv-foot { display: flex; gap: 8px; align-items: center; padding: 6px 12px 8px; }
-  .pv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--aiverse-primary); }
-  .pv-btn { padding: 4px 10px; font-size: 12px; color: var(--aiverse-on-primary, #fff); background: var(--aiverse-primary); }
-  .pv-ok { padding: 4px 10px; font-size: 12px; border: 1px solid var(--aiverse-outline, rgba(0,0,0,.2)); color: var(--aiverse-on-surface); }
+  .pv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--aicode-primary); }
+  .pv-btn { padding: 4px 10px; font-size: 12px; color: var(--aicode-on-primary, #fff); background: var(--aicode-primary); }
+  .pv-ok { padding: 4px 10px; font-size: 12px; border: 1px solid var(--aicode-outline, rgba(0,0,0,.2)); color: var(--aicode-on-surface); }
 
   .foot { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-  .foot .grow { flex: 1; color: var(--aiverse-on-surface-variant); font-size: calc(12.5px * var(--aiverse-font-scale, 1)); line-height: 1.5; }
-  .danger { color: var(--aiverse-error); border-color: var(--aiverse-error); }
-  .warn { border-left: 3px solid var(--aiverse-warning); }
+  .foot .grow { flex: 1; color: var(--aicode-on-surface-variant); font-size: calc(12.5px * var(--aicode-font-scale, 1)); line-height: 1.5; }
+  .danger { color: var(--aicode-error); border-color: var(--aicode-error); }
+  .warn { border-left: 3px solid var(--aicode-warning); }
 </style>
 </head>
 <body>
@@ -77,7 +77,7 @@
   <!-- 宿主 < 1.0.7 时没有 style.* 桥，这里给出明确结论而不是让滑块拖了没反应 -->
   <section class="aicode-card card warn" id="unsupported" hidden>
     <h2>当前版本还不支持实时调外观</h2>
-    <p class="hint">页面桥的 <code>aicode.style.*</code> 需要 AiVerse 1.0.7 及以上。现在装的是旧版本，滑块改了也不会生效，先升级再来。升级前仍可在「设置 → 外观」里调圆角、气泡透明度与界面密度。</p>
+    <p class="hint">页面桥的 <code>aicode.style.*</code> 需要宿主 1.0.7 及以上。现在装的是旧版本，滑块改了也不会生效，先升级再来。升级前仍可在「设置 → 外观」里调圆角、气泡透明度与界面密度。</p>
   </section>
 
   <section class="aicode-card card">
@@ -392,7 +392,7 @@
       if (raw.length === 9) return '#' + raw.slice(3) + raw.slice(1, 3);
       return raw;
     }
-    return 'var(--aiverse-' + (CSS_VAR[raw] || 'primary') + ')';
+    return 'var(--aicode-' + (CSS_VAR[raw] || 'primary') + ')';
   }
 
   function renderPreview() {
@@ -418,8 +418,8 @@
     bar.style.borderRadius = val('cardRadius', 12) + 'px ' + val('cardRadius', 12) + 'px 0 0';
 
     var drawer = $('pv-drawer');
-    drawer.style.background = val('drawerColor', '') ? cssColor(val('drawerColor', ''), 'surface') : 'var(--aiverse-surface-variant)';
-    drawer.style.color = val('drawerTextColor', '') ? cssColor(val('drawerTextColor', ''), 'onSurface') : 'var(--aiverse-on-surface)';
+    drawer.style.background = val('drawerColor', '') ? cssColor(val('drawerColor', ''), 'surface') : 'var(--aicode-surface-variant)';
+    drawer.style.color = val('drawerTextColor', '') ? cssColor(val('drawerTextColor', ''), 'onSurface') : 'var(--aicode-on-surface)';
     drawer.style.opacity = (val('drawerOpacity', 100) / 100);
     drawer.style.borderRadius = val('cardRadius', 12) + 'px';
 
@@ -459,7 +459,7 @@
   function setStatus(text, bad) {
     var badge = $('status');
     badge.textContent = text;
-    badge.style.color = bad ? 'var(--aiverse-error)' : '';
+    badge.style.color = bad ? 'var(--aicode-error)' : '';
   }
 
   function markPreset(which) {
