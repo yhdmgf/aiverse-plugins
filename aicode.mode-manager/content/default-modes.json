@@ -1,0 +1,34 @@
+{
+  "modes": [
+    {
+      "id": "review",
+      "name": "代码审查",
+      "description": "只读审查代码，聚焦正确性、安全性与可维护性。",
+      "icon": "shield",
+      "baseMode": "plan",
+      "promptFile": "content/review.md",
+      "toolsAllow": ["readFile", "list", "search", "webfetch", "websearch"],
+      "toolsDeny": ["writeFile", "editFile", "Bash", "terminal"]
+    },
+    {
+      "id": "docs",
+      "name": "文档写作",
+      "description": "以清晰统一的结构编写和更新项目文档。",
+      "icon": "file",
+      "baseMode": "build",
+      "promptFile": "content/docs.md",
+      "toolsAllow": ["readFile", "writeFile", "editFile", "list", "search", "webfetch", "websearch"],
+      "toolsDeny": ["Bash", "terminal"]
+    },
+    {
+      "id": "test-fix",
+      "name": "测试修复",
+      "description": "运行测试、定位失败原因并做最小化修复。",
+      "icon": "activity",
+      "baseMode": "build",
+      "promptFile": "content/test-fix.md",
+      "toolsAllow": ["readFile", "writeFile", "editFile", "list", "search", "Bash", "terminal"],
+      "toolsDeny": []
+    }
+  ]
+}

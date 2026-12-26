@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模式管理器</title>
+  <link rel="stylesheet" href="/__aicode/theme.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--aicode-page-bg, transparent); color: var(--aicode-on-surface, inherit); font-family: var(--aicode-font-sans, system-ui, sans-serif); }
+    main { display: flex; flex-direction: column; gap: 12px; max-width: 860px; margin: 0 auto; padding: 12px 16px 40px; }
+    .aicode-page-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 4px; background: var(--aicode-page-bg, transparent); }
+    .aicode-page-title { flex: 1; min-width: 0; margin: 0; font-size: calc(22px * var(--aicode-font-scale, 1)); font-weight: 600; line-height: 1.25; }
+    .badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--aicode-surface-variant, rgba(127,127,127,.14)); color: var(--aicode-on-surface-variant, inherit); font-size: 12px; }
+    .card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--aicode-card-surface, rgba(127,127,127,.08)); }
+    .mode-head { display: flex; align-items: center; gap: 8px; }
+    .mode-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--aicode-on-surface-variant, inherit); }
+    input, select, textarea { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--aicode-outline, rgba(127,127,127,.35)); border-radius: 10px; background: var(--aicode-surface, transparent); color: var(--aicode-on-surface, inherit); font: inherit; font-size: 15px; }
+    textarea { min-height: 150px; resize: vertical; line-height: 1.55; font-family: var(--aicode-font-mono, ui-monospace, monospace); font-size: 13px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--aicode-subtle-border, rgba(127,127,127,.3)); border-radius: 10px; background: var(--aicode-surface-variant, rgba(127,127,127,.12)); color: var(--aicode-on-surface, inherit); font: inherit; font-size: 15px; cursor: pointer; }
+    .btn-primary { border-color: transparent; background: var(--aicode-primary, #4f6ef7); color: var(--aicode-on-primary, #fff); }
+    .btn-danger { color: var(--aicode-error, #d33); }
+    .hint { margin: 0; color: var(--aicode-on-surface-variant, inherit); font-size: 13px; line-height: 1.6; }
+    .status { min-height: 1.4em; font-size: 13px; color: var(--aicode-success, #2a8f5a); }
+  </style>
+</head>
+<body>
+<main>
+  <header class="aicode-page-header">
+    <h1 class="aicode-page-title">模式管理器</h1>
+    <span class="badge" id="count">加载中…</span>
+  </header>
+
+  <section class="card">
+    <p class="hint">这里管理本插件贡献的自定义模式。保存后写入插件自己的数据目录，回到聊天页展开模式菜单即可选择；停用本插件会把模式从菜单隐藏。</p>
+    <p class="hint">基础权限模式：<strong>计划（plan）</strong>只读、<strong>构建（build）</strong>可写可执行、<strong>专家（expert）</strong>适合多角色协作。自定义模式不能绕过基础模式的权限检查。工具名可留空；留空白名单表示不限制，黑名单始终生效。</p>
+    <div class="row">
+      <button class="btn btn-primary" id="add">新增模式</button>
+      <button class="btn btn-primary" id="save">保存</button>
+      <button class="btn" id="reset">恢复默认</button>
+      <button class="btn" id="reload">重新读取</button>
+    </div>
+    <div class="status" id="status"></div>
+  </section>
+
+  <div id="list"></div>
+</main>
+
+<script src="/__aicode/aicode.js"></script>
+<script>
+(function () {
+  var DATA_PATH = 'data://modes.json';
+  var DEFAULT_JSON = 'content/default-modes.json';
+  var VERIFY_TOOLS = ['readFile', 'writeFile', 'editFile', 'list', 'search', 'webfetch', 'websearch', 'Bash', 'terminal', 'planMode'];
+  var modes = [];
+  var statusEl = document.getElementById('status');
+  var countEl = document.getElementById('count');
+  var listEl = document.getElementById('list');
+
+  function setStatus(text, isError) {
+    statusEl.textContent = text || '';
+    statusEl.style.color = isError ? 'var(--aicode-error, #d33)' : 'var(--aicode-success, #2a8f5a)';
+  }
+  function setCount() {
+    countEl.textContent = modes.length + ' 个模式';
+  }
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function splitTools(text) {
+    return String(text || '').split(/[\s,，]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function joinTools(list) {
+    return Array.isArray(list) ? list.join(', ') : '';
+  }
+
+  async function fetchText(url) {
+    var r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  }
+  async function loadDefaults() {
+    var candidates = ['../' + DEFAULT_JSON, './' + DEFAULT_JSON, DEFAULT_JSON];
+    var lastError = null;
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        var parsed = JSON.parse(await fetchText(candidates[i]));
+        var list = Array.isArray(parsed.modes) ? parsed.modes : [];
+        for (var j = 0; j < list.length; j++) {
+          var item = list[j];
+          if (!item.prompt && item.promptFile) {
+            try { item.prompt = await fetchText('../' + item.promptFile); }
+            catch (e) { item.prompt = ''; }
+          }
+          delete item.promptFile;
+        }
+        return list;
+      } catch (e) { lastError = e; }
+    }
+    throw lastError || new Error('无法读取默认模式');
+  }
+  async function loadSaved() {
+    try {
+      var res = await aicode.fs.read(DATA_PATH);
+      var parsed = JSON.parse(res.content || '{}');
+      if (Array.isArray(parsed.modes)) return parsed.modes;
+    } catch (e) { /* 首次使用还没有覆盖文件 */ }
+    return null;
+  }
+
+  function render() {
+    setCount();
+    if (!modes.length) {
+      listEl.innerHTML = '<section class="card"><p class="hint">当前没有模式。点击「新增模式」创建，或点击「恢复默认」载入示例。</p></section>';
+      return;
+    }
+    listEl.innerHTML = modes.map(function (m, i) {
+      return '<section class="card" data-index="' + i + '">' +
+        '<div class="mode-head"><strong>' + esc(m.name || '未命名模式') + '</strong>' +
+        '<button class="btn btn-danger" data-action="delete" data-index="' + i + '">删除</button></div>' +
+        '<div class="grid">' +
+          '<label>名称<input data-field="name" data-index="' + i + '" value="' + esc(m.name) + '" placeholder="例如：代码审查"></label>' +
+          '<label>ID（仅字母数字_-）<input data-field="id" data-index="' + i + '" value="' + esc(m.id) + '" placeholder="例如：review"></label>' +
+          '<label>图标名（如 shield / file / activity / code）<input data-field="icon" data-index="' + i + '" value="' + esc(m.icon || 'sliders') + '"></label>' +
+          '<label>基础权限模式<select data-field="baseMode" data-index="' + i + '">' +
+            '<option value="build"' + (m.baseMode === 'build' ? ' selected' : '') + '>构建 build</option>' +
+            '<option value="plan"' + (m.baseMode === 'plan' ? ' selected' : '') + '>计划 plan（只读）</option>' +
+            '<option value="expert"' + (m.baseMode === 'expert' ? ' selected' : '') + '>专家 expert</option>' +
+          '</select></label>' +
+        '</div>' +
+        '<label>简介<input data-field="description" data-index="' + i + '" value="' + esc(m.description) + '"></label>' +
+        '<div class="grid">' +
+          '<label>工具白名单（逗号分隔，留空不限制）<input data-field="toolsAllow" data-index="' + i + '" value="' + esc(joinTools(m.toolsAllow)) + '" placeholder="readFile, list, search"></label>' +
+          '<label>工具黑名单（逗号分隔，始终禁止）<input data-field="toolsDeny" data-index="' + i + '" value="' + esc(joinTools(m.toolsDeny)) + '" placeholder="writeFile, Bash"></label>' +
+        '</div>' +
+        '<p class="hint">常用工具名：' + VERIFY_TOOLS.map(esc).join('、') + '</p>' +
+        '<label>系统提示词<textarea data-field="prompt" data-index="' + i + '" placeholder="描述这个模式下 AI 的角色、工作方式和输出要求">' + esc(m.prompt) + '</textarea></label>' +
+      '</section>';
+    }).join('');
+  }
+
+  listEl.addEventListener('input', function (event) {
+    var target = event.target;
+    var field = target && target.getAttribute && target.getAttribute('data-field');
+    var index = target && target.getAttribute && target.getAttribute('data-index');
+    if (!field || index == null) return;
+    var mode = modes[Number(index)];
+    if (!mode) return;
+    if (field === 'toolsAllow' || field === 'toolsDeny') mode[field] = splitTools(target.value);
+    else mode[field] = target.value;
+  });
+  listEl.addEventListener('change', function (event) {
+    var target = event.target;
+    if (target && target.getAttribute && target.getAttribute('data-field') === 'baseMode') {
+      var index = Number(target.getAttribute('data-index'));
+      if (modes[index]) modes[index].baseMode = target.value;
+    }
+  });
+  listEl.addEventListener('click', function (event) {
+    var target = event.target;
+    if (target && target.getAttribute && target.getAttribute('data-action') === 'delete') {
+      var index = Number(target.getAttribute('data-index'));
+      modes.splice(index, 1);
+      render();
+    }
+  });
+
+  function validateTools(list, label) {
+    if (!Array.isArray(list)) return '';
+    if (list.length > 64) return label + '最多 64 个工具';
+    for (var i = 0; i < list.length; i++) {
+      if (!/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(list[i])) return label + '包含无效工具名：' + list[i];
+    }
+    return '';
+  }
+  function utf8Size(text) {
+    try { return unescape(encodeURIComponent(text)).length; } catch (e) { return text.length; }
+  }
+  function validate() {
+    if (modes.length > 16) return '最多 16 个模式';
+    var seen = {};
+    for (var i = 0; i < modes.length; i++) {
+      var m = modes[i];
+      m.name = String(m.name || '').trim();
+      m.id = String(m.id || '').trim();
+      m.description = String(m.description || '').trim();
+      m.icon = String(m.icon || 'sliders').trim() || 'sliders';
+      m.prompt = String(m.prompt || '');
+      m.toolsAllow = splitTools(m.toolsAllow);
+      m.toolsDeny = splitTools(m.toolsDeny);
+      m.baseMode = ['build', 'plan', 'expert'].indexOf(m.baseMode) >= 0 ? m.baseMode : 'build';
+      if (!m.name) return '第 ' + (i + 1) + ' 个模式缺少名称';
+      if (m.name.length > 80) return '第 ' + (i + 1) + ' 个模式的名称不能超过 80 个字符';
+      if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(m.id)) return '第 ' + (i + 1) + ' 个模式的 ID 格式不正确';
+      if (seen[m.id]) return '模式 ID 重复：' + m.id;
+      seen[m.id] = true;
+      if (!/^[a-z][a-z0-9-]{0,31}$/.test(m.icon)) return '第 ' + (i + 1) + ' 个模式的图标名只能用小写字母、数字和连字符';
+      if (m.description.length > 600) return '第 ' + (i + 1) + ' 个模式的简介不能超过 600 个字符';
+      if (utf8Size(m.prompt) > 128 * 1024) return '第 ' + (i + 1) + ' 个模式的提示词过大';
+      var toolError = validateTools(m.toolsAllow, '第 ' + (i + 1) + ' 个模式的工具白名单') || validateTools(m.toolsDeny, '第 ' + (i + 1) + ' 个模式的工具黑名单');
+      if (toolError) return toolError;
+    }
+    return '';
+  }
+  async function save() {
+    var error = validate();
+    if (error) { setStatus(error, true); return; }
+    var payload = { modes: modes.map(function (m) {
+      return {
+        id: m.id,
+        name: m.name,
+        description: m.description || '',
+        icon: m.icon || 'sliders',
+        baseMode: m.baseMode || 'build',
+        prompt: m.prompt || '',
+        toolsAllow: m.toolsAllow || [],
+        toolsDeny: m.toolsDeny || []
+      };
+    }) };
+    var serialized = JSON.stringify(payload, null, 2);
+    if (utf8Size(serialized) > 256 * 1024) { setStatus('保存内容超过 256 KiB，请精简提示词后重试。', true); return; }
+    try {
+      await aicode.fs.write(DATA_PATH, serialized);
+      setStatus('已保存 ' + modes.length + ' 个模式；回到聊天页展开模式菜单即可看到。', false);
+      if (window.aicode && aicode.toast) aicode.toast('模式已保存');
+    } catch (e) {
+      setStatus('保存失败：' + (e && e.message ? e.message : e), true);
+    }
+  }
+
+  async function init() {
+    try {
+      var saved = await loadSaved();
+      if (saved) { modes = saved; setStatus('已读取本机保存的模式。', false); }
+      else { modes = await loadDefaults(); setStatus('已载入默认示例；修改后点击保存。', false); }
+      render();
+    } catch (e) {
+      modes = []; render(); setStatus('读取失败：' + (e && e.message ? e.message : e), true);
+    }
+  }
+
+  document.getElementById('add').addEventListener('click', function () {
+    if (modes.length >= 16) { setStatus('最多只能添加 16 个模式。', true); return; }
+    var n = 1;
+    while (modes.some(function (m) { return m.id === 'custom-' + n; })) n++;
+    modes.push({
+      id: 'custom-' + n,
+      name: '自定义模式',
+      description: '',
+      icon: 'sliders',
+      baseMode: 'build',
+      prompt: '',
+      toolsAllow: [],
+      toolsDeny: []
+    });
+    render();
+    setStatus('已新增，修改后记得保存。', false);
+  });
+  document.getElementById('save').addEventListener('click', save);
+  document.getElementById('reset').addEventListener('click', async function () {
+    try {
+      modes = await loadDefaults();
+      render();
+      setStatus('已恢复为默认示例（尚未保存，点击保存后生效）。', false);
+    } catch (e) { setStatus('恢复默认失败：' + (e && e.message ? e.message : e), true); }
+  });
+  document.getElementById('reload').addEventListener('click', init);
+
+  init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{
+	"manifestVersion": 1,
+	"id": "aicode.mode-manager",
+	"name": {
+		"default": "Mode Manager",
+		"zh-CN": "模式管理器"
+	},
+	"version": "1.0.0",
+	"publisher": "aicode",
+	"repository": "https://github.com/yhdmgf/aiverse-plugins",
+	"description": {
+		"default": "Create, edit and manage custom AI chat modes (prompt, base permission mode, tool allow/deny lists) with a built-in visual editor.",
+		"zh-CN": "通过内置可视化编辑器创建、编辑和管理自定义 AI 聊天模式，可配置系统提示词、基础权限模式以及工具白名单/黑名单。"
+	},
+	"license": "MIT",
+	"engines": {
+		"pluginApi": "^1.1.0"
+	},
+	"contributes": {
+		"modes": [
+			{
+				"id": "review",
+				"name": {
+					"default": "Code Review",
+					"zh-CN": "代码审查"
+				},
+				"description": {
+					"default": "Read-only review focused on correctness, security and maintainability.",
+					"zh-CN": "只读审查代码，聚焦正确性、安全性与可维护性。"
+				},
+				"icon": "shield",
+				"baseMode": "plan",
+				"prompt": "content/review.md",
+				"toolsAllow": ["readFile", "list", "search", "webfetch", "websearch"],
+				"toolsDeny": ["writeFile", "editFile", "Bash", "terminal"]
+			},
+			{
+				"id": "docs",
+				"name": {
+					"default": "Documentation",
+					"zh-CN": "文档写作"
+				},
+				"description": {
+					"default": "Write and update project documentation with consistent structure.",
+					"zh-CN": "以清晰统一的结构编写和更新项目文档。"
+				},
+				"icon": "file",
+				"baseMode": "build",
+				"prompt": "content/docs.md",
+				"toolsAllow": ["readFile", "writeFile", "editFile", "list", "search", "webfetch", "websearch"],
+				"toolsDeny": ["Bash", "terminal"]
+			},
+			{
+				"id": "test-fix",
+				"name": {
+					"default": "Test & Fix",
+					"zh-CN": "测试修复"
+				},
+				"description": {
+					"default": "Run tests, diagnose failures and make minimal targeted fixes.",
+					"zh-CN": "运行测试、定位失败原因并做最小化修复。"
+				},
+				"icon": "activity",
+				"baseMode": "build",
+				"prompt": "content/test-fix.md",
+				"toolsAllow": ["readFile", "writeFile", "editFile", "list", "search", "Bash", "terminal"],
+				"toolsDeny": []
+			}
+		],
+		"configPage": "pages/config.html"
+	},
+	"icon": "assets/icon.png"
+}
