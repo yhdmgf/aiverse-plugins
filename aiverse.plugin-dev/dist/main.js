@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * aiverse.plugin-dev runtime：
+ * plugin-dev runtime：
  * App 启动后检查本地 Skill 与云端 SKILL.md 的 version，发现可更新时通过 host.tip
  * 在聊天内提示一次；点击提示上的「更新」直接运行现有安装命令。
  * 常驻进程只负责启动检查与提示，不阻塞宿主启动。
@@ -122,7 +122,7 @@ async function updateSkill() {
   } catch (e) {
     await hostCall('host.tip', {
       title: '开发规则更新失败',
-      text: '请打开「AiVerse 插件开发」配置页查看日志并手动重试。',
+      text: '请打开「AiCode 插件开发」配置页查看日志并手动重试。',
     });
     return { message: '更新失败：' + String((e && e.message) || e) };
   }
