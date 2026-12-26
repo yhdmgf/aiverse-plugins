@@ -1,12 +1,12 @@
 {
 	"manifestVersion": 1,
-	"id": "aicode.mode-manager",
+	"id": "aiverse.mode-manager",
 	"name": {
 		"default": "Mode Manager",
 		"zh-CN": "模式管理器"
 	},
 	"version": "1.0.0",
-	"publisher": "aicode",
+	"publisher": "aiverse",
 	"repository": "https://github.com/yhdmgf/aiverse-plugins",
 	"description": {
 		"default": "Create, edit and manage custom AI chat modes (prompt, base permission mode, tool allow/deny lists) with a built-in visual editor.",
