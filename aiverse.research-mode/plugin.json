@@ -1,0 +1,40 @@
+{
+	"manifestVersion": 1,
+	"id": "aiverse.research-mode",
+	"name": {
+		"default": "Research Mode",
+		"zh-CN": "深度研究模式"
+	},
+	"version": "1.0.0",
+	"publisher": "aiverse",
+	"repository": "https://github.com/yhdmgf/aiverse-plugins",
+	"description": {
+		"default": "A read-only research mode plugin example: gathers evidence from files and the web, then produces a cited report.",
+		"zh-CN": "只读深度研究模式示例插件：从本地文件与网页收集证据，输出带引用的研究结论。"
+	},
+	"license": "MIT",
+	"engines": {
+		"pluginApi": "^1.1.0"
+	},
+	"contributes": {
+		"modes": [
+			{
+				"id": "research",
+				"name": {
+					"default": "Deep Research",
+					"zh-CN": "深度研究"
+				},
+				"description": {
+					"default": "Read-only investigation with clear evidence, comparisons and citations.",
+					"zh-CN": "只读调研，先收集并核对证据，再给出带引用的对比与结论。"
+				},
+				"icon": "layers",
+				"baseMode": "plan",
+				"prompt": "content/research.md",
+				"toolsAllow": ["readFile", "list", "search", "webfetch", "websearch"],
+				"toolsDeny": ["writeFile", "editFile", "Bash", "terminal"]
+			}
+		]
+	},
+	"icon": "assets/icon.png"
+}
