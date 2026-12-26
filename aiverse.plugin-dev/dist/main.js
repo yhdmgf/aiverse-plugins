@@ -109,8 +109,18 @@ async function checkAndNotify(payload) {
   }
 }
 
+let updating = false;
+
 async function updateSkill() {
+  if (updating) return { message: '正在更新开发规则，请稍候…' };
+  updating = true;
   try {
+    try {
+      await hostCall('host.tip', {
+        title: '正在更新开发规则',
+        text: '正在下载并安装，请稍候，不要重复点击…',
+      });
+    } catch (_) {}
     const result = await hostCall('host.bash', { command: UPDATE_COMMAND, timeout: 300 });
     if (!result || result.exitCode !== 0) throw new Error((result && result.output) || '更新命令失败');
     const local = await readLocalVersion();
@@ -125,6 +135,8 @@ async function updateSkill() {
       text: '请打开「AiCode 插件开发」配置页查看日志并手动重试。',
     });
     return { message: '更新失败：' + String((e && e.message) || e) };
+  } finally {
+    updating = false;
   }
 }
 

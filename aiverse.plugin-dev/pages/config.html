@@ -421,6 +421,7 @@ command -v node && node -v && command -v npx && npx -v`;
 		async function runInstall() {
 			if (busy) return;
 			setStatus("正在安装 / 更新开发规则…");
+			aicode.toast("正在更新开发规则，请稍候…");
 			const ok = await runWithLog(SCRIPT, "完成：规则已安装到 ~/.aiverse/skills/aiverse-plugin-skill/SKILL.md");
 			setupButtons();
 			if (ok) checkVersions(false);
