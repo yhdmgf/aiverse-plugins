@@ -3,7 +3,7 @@
 /**
  * QQ 机器人插件 runtime 入口。
  *
- * 把腾讯官方 QQ Bot 的私聊 / 群 @ 消息接进 AiVerse 会话：每个 QQ 对端一个独立会话，
+ * 把腾讯官方 QQ Bot 的私聊 / 群 @ 消息接进 AiCode 会话：每个 QQ 对端一个独立会话，
  * 收到消息转给 agent，跑完把正文按长度切分回发。密钥存宿主 secrets，不落配置文件。
  */
 
@@ -1010,7 +1010,7 @@ const handlers = {
 
   'ui.bind.start': async () => {
     try {
-      const task = await bind.createBindTask('aiverse');
+      const task = await bind.createBindTask('aicode');
       bindSession = task;
       return { ok: true, url: task.url, taskId: task.taskId };
     } catch (error) {

@@ -3,10 +3,10 @@
 const fs = require('fs');
 const path = require('path');
 
-/** 与其它 aiverse 插件一致：优先宿主给的数据目录，回退到用户目录下的 plugin-data。 */
+/** 与其它 aicode 插件一致：优先宿主给的数据目录，回退到用户目录下的 plugin-data。 */
 const DATA_DIR =
   process.env.AICODE_DATA_DIR ||
-  path.join(process.env.HOME || '/root', '.aiverse', 'plugin-data', 'aiverse.qq-bot');
+  path.join(process.env.HOME || '/root', '.aicode', 'plugin-data', 'aiverse.qq-bot');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 

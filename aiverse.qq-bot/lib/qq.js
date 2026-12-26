@@ -43,7 +43,7 @@ function request(url, options, body) {
         headers: Object.assign(
           {
             'Content-Type': 'application/json',
-            'User-Agent': 'AiVerse-QQBot/0.1',
+            'User-Agent': 'AiCode-QQBot/0.1',
           },
           (options && options.headers) || {},
           payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}
@@ -275,7 +275,7 @@ class QQBotClient {
         token: 'QQBot ' + token,
         intents: INTENT_GROUP_AND_C2C,
         shard: [0, 1],
-        properties: { $os: 'android', $browser: 'aiverse', $device: 'aiverse' },
+        properties: { $os: 'android', $browser: 'aicode', $device: 'aicode' },
       },
     });
   }

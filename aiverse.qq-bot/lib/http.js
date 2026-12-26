@@ -28,7 +28,7 @@ function postJson(url, body, options) {
           {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
-            'User-Agent': 'AiVerse-QQBot/0.1',
+            'User-Agent': 'AiCode-QQBot/0.1',
           },
           (options && options.headers) || {},
           payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}
