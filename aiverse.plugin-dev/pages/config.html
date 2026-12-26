@@ -3,29 +3,29 @@
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<title>AiVerse 插件开发</title>
+	<title>AiCode 插件开发</title>
 	<link rel="stylesheet" href="/__aicode/theme.css" />
 	<style>
 		* { box-sizing: border-box; }
-		html, body { margin: 0; background: var(--aiverse-page-bg, transparent); color: var(--aiverse-on-surface, inherit); font-family: var(--aiverse-font-sans, system-ui, sans-serif); }
-		main { display: flex; flex-direction: column; gap: var(--aiverse-space-md, 12px); max-width: 860px; margin: 0 auto; padding: var(--aiverse-space-md, 12px) var(--aiverse-space-lg, 16px) 36px; }
-		.card { background: var(--aiverse-card-surface, rgba(127,127,127,.08)); border-radius: var(--aiverse-radius-md, 12px); padding: var(--aiverse-space-lg, 16px); display: flex; flex-direction: column; gap: var(--aiverse-space-sm, 8px); }
+		html, body { margin: 0; background: var(--aicode-page-bg, transparent); color: var(--aicode-on-surface, inherit); font-family: var(--aicode-font-sans, system-ui, sans-serif); }
+		main { display: flex; flex-direction: column; gap: var(--aicode-space-md, 12px); max-width: 860px; margin: 0 auto; padding: var(--aicode-space-md, 12px) var(--aicode-space-lg, 16px) 36px; }
+		.card { background: var(--aicode-card-surface, rgba(127,127,127,.08)); border-radius: var(--aicode-radius-md, 12px); padding: var(--aicode-space-lg, 16px); display: flex; flex-direction: column; gap: var(--aicode-space-sm, 8px); }
 		.title { font-size: 20px; font-weight: 600; margin: 0; }
-		.desc { margin: 0; color: var(--aiverse-on-surface-variant, inherit); line-height: 1.6; }
-		.label { font-size: 13px; color: var(--aiverse-subtle-text, inherit); }
-		pre { margin: 0; padding: 12px; border-radius: var(--aiverse-radius-sm, 8px); background: var(--aiverse-surface-variant, rgba(127,127,127,.14)); font-family: var(--aiverse-font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; overflow-x: auto; max-height: 320px; overflow-y: auto; }
-		button { min-height: var(--aiverse-touch-target, 44px); padding: 0 18px; border: none; border-radius: var(--aiverse-radius-md, 12px); background: var(--aiverse-primary, #2563eb); color: var(--aiverse-on-primary, #fff); font-size: 15px; font-weight: 600; cursor: pointer; }
-		button.secondary { background: var(--aiverse-surface-variant, rgba(127,127,127,.25)); color: var(--aiverse-on-surface, inherit); }
+		.desc { margin: 0; color: var(--aicode-on-surface-variant, inherit); line-height: 1.6; }
+		.label { font-size: 13px; color: var(--aicode-subtle-text, inherit); }
+		pre { margin: 0; padding: 12px; border-radius: var(--aicode-radius-sm, 8px); background: var(--aicode-surface-variant, rgba(127,127,127,.14)); font-family: var(--aicode-font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; overflow-x: auto; max-height: 320px; overflow-y: auto; }
+		button { min-height: var(--aicode-touch-target, 44px); padding: 0 18px; border: none; border-radius: var(--aicode-radius-md, 12px); background: var(--aicode-primary, #2563eb); color: var(--aicode-on-primary, #fff); font-size: 15px; font-weight: 600; cursor: pointer; }
+		button.secondary { background: var(--aicode-surface-variant, rgba(127,127,127,.25)); color: var(--aicode-on-surface, inherit); }
 		button:disabled { opacity: .55; cursor: default; }
 		.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 		.status { font-size: 13px; }
-		.status.ok { color: var(--aiverse-success, #16a34a); }
-		.status.err { color: var(--aiverse-error, #dc2626); }
-		.status.warn { color: var(--aiverse-warning, #d97706); }
+		.status.ok { color: var(--aicode-success, #16a34a); }
+		.status.err { color: var(--aicode-error, #dc2626); }
+		.status.warn { color: var(--aicode-warning, #d97706); }
 		.env { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 		.env-item { display: flex; justify-content: space-between; gap: 12px; }
-		.env-item .val { font-family: var(--aiverse-font-mono, ui-monospace, monospace); }
-		.banner { display: none; padding: 10px 12px; border-radius: var(--aiverse-radius-sm, 8px); background: rgba(220, 38, 38, .12); color: var(--aiverse-error, #dc2626); font-size: 13px; line-height: 1.6; }
+		.env-item .val { font-family: var(--aicode-font-mono, ui-monospace, monospace); }
+		.banner { display: none; padding: 10px 12px; border-radius: var(--aicode-radius-sm, 8px); background: rgba(220, 38, 38, .12); color: var(--aicode-error, #dc2626); font-size: 13px; line-height: 1.6; }
 		.banner.show { display: block; }
 		.out { display: none; flex-direction: column; gap: 6px; }
 		.out.show { display: flex; }
@@ -34,8 +34,8 @@
 <body>
 	<main>
 		<section class="card">
-			<h1 class="title">AiVerse 插件开发</h1>
-			<p class="desc">把 <strong>AiVerse 插件开发规则</strong>（<code>yhdmgf/aiverse-plugin-skill</code>）安装或更新到 <code>~/.aiverse/skills/</code>，之后在 AiVerse 里让 AI 开发插件时会自动带上这份规则。</p>
+			<h1 class="title">AiCode 插件开发</h1>
+			<p class="desc">把 <strong>AiCode 插件开发规则</strong>（<code>yhdmgf/aiverse-plugin-skill</code>）安装或更新到 <code>~/.aiverse/skills/</code>，之后在 AiCode 里让 AI 开发插件时会自动带上这份规则。</p>
 			<span class="label">将执行的指令</span>
 			<pre id="cmd"></pre>
 		</section>
