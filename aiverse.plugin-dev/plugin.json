@@ -2,15 +2,15 @@
 	"manifestVersion": 1,
 	"id": "aiverse.plugin-dev",
 	"name": {
-		"default": "AiCode Plugin Dev",
-		"zh-CN": "AiCode 插件开发"
+		"default": "AiVerse Plugin Dev",
+		"zh-CN": "AiVerse 插件开发"
 	},
-	"version": "1.0.6",
+	"version": "1.0.7",
 	"publisher": "aiverse",
 	"repository": "https://github.com/yhdmgf/aiverse-plugins",
 	"description": {
-		"default": "One-tap installer that puts the AiCode plugin development skill (rules) into ~/.aiverse/skills, so the AI inside AiCode can develop plugins the right way.",
-		"zh-CN": "一键把 AiCode 插件开发规则（Skill）安装或更新到 ~/.aiverse/skills，供 AI 在 AiCode 里开发插件时使用。"
+		"default": "One-tap installer that puts the AiVerse plugin development skill (rules) into ~/.aiverse/skills, so the AI inside AiVerse can develop plugins the right way.",
+		"zh-CN": "一键把 AiVerse 插件开发规则（Skill）安装或更新到 ~/.aiverse/skills，供 AI 在 AiVerse 里开发插件时使用。"
 	},
 	"license": "MIT",
 	"engines": {

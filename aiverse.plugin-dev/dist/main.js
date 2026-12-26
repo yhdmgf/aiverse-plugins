@@ -132,7 +132,7 @@ async function updateSkill() {
   } catch (e) {
     await hostCall('host.tip', {
       title: '开发规则更新失败',
-      text: '请打开「AiCode 插件开发」配置页查看日志并手动重试。',
+      text: '请打开「AiVerse 插件开发」配置页查看日志并手动重试。',
     });
     return { message: '更新失败：' + String((e && e.message) || e) };
   } finally {
