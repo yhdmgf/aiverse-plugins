@@ -1,12 +1,12 @@
 {
 	"manifestVersion": 1,
-	"id": "aicode.research-mode",
+	"id": "aiverse.research-mode",
 	"name": {
 		"default": "Research Mode",
 		"zh-CN": "深度研究模式"
 	},
 	"version": "1.0.0",
-	"publisher": "aicode",
+	"publisher": "aiverse",
 	"repository": "https://github.com/yhdmgf/aiverse-plugins",
 	"description": {
 		"default": "A read-only research mode plugin example: gathers evidence from files and the web, then produces a cited report.",
