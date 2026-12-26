@@ -12,7 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 const upstream = require('./upstream');
 
-const DATA_DIR = process.env.AICODE_DATA_DIR || path.join(process.env.HOME || '/root', '.aiverse', 'plugin-data', 'aiverse.doubao-gateway');
+const DATA_DIR = process.env.AICODE_DATA_DIR || path.join(process.env.HOME || '/root', '.aicode', 'plugin-data', 'aiverse.doubao-gateway');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
