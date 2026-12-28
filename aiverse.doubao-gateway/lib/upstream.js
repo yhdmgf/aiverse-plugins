@@ -44,30 +44,94 @@ const MODELS = [
   { id: 'doubao-draw', name: '豆包绘画（Seedream 5.5，工作）', mode: 'office', key: '9', eff: 8, extra: { total_window_size: '256000' }, rate: '按图计费', draw: true },
 ];
 
+/**
+ * 对外模型列表：豆包聊天（非专家，默认）、豆包专家、豆包绘画，以及第三方模型
+ * （DeepSeek / GLM / Kimi / Qwen / MiMo）。动态刷新时若豆包返回了新的第三方模型，
+ * 会自动合并到列表末尾；拿不到则回退到内置第三方列表。
+ */
+const PUBLIC_MODEL_IDS = [
+  'doubao-chat', 'doubao-chat-expert', 'doubao-draw',
+  'deepseek-v4.1-flash', 'deepseek-v4-pro',
+  'glm-5.4', 'glm-5.3', 'glm-5.3-flash',
+  'kimi-k3.1-pro', 'kimi-k3.1-pro-fast', 'kimi-k3',
+  'qwen-4-max', 'qwen-3.8-max', 'qwen-3.8-flash',
+  'mimo-v2.6-pro', 'mimo-v2.6-flash',
+];
+const LEGACY_TO_EXPERT = new Set(['doubao-work', 'doubao-2.1-lite', 'doubao-2.1-pro']);
+
+let dynamicModels = null;
+let dynamicAt = 0;
+
 function listModels() {
-  return MODELS.map((m) => ({ id: m.id, name: m.name, rate: m.rate, supportsReasoning: m.mode === 'office' }));
+  const out = [];
+  for (const id of PUBLIC_MODEL_IDS) {
+    const m = MODELS.find((x) => x.id === id);
+    if (m) out.push({ id: m.id, name: m.name.replace('（工作）', '').replace('（Seedream 5.5，工作）', ''), rate: m.rate, supportsReasoning: m.mode === 'office' });
+  }
+  if (Array.isArray(dynamicModels)) {
+    for (const m of dynamicModels) if (!out.some((x) => x.id === m.id)) out.push(m);
+  }
+  return out;
+}
+
+/** 从 launch 返回的 model_config_list 里解析第三方模型（尽力而为，结构不符则忽略）。 */
+function parseDynamicModels(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.model_item_key || item.model_name || item.id || '').trim().toLowerCase();
+    const name = String(item.name || item.display_name || item.model_name || '').trim();
+    if (!id || !/deepseek|glm|kimi|qwen|mimo/.test(id)) continue;
+    if (PUBLIC_MODEL_IDS.includes(id) || out.some((x) => x.id === id)) continue;
+    out.push({ id, name: name || id, rate: String(item.rate || ''), supportsReasoning: true });
+  }
+  return out;
+}
+
+/** 从豆包动态刷新模型列表（默认 10 分钟缓存）；无可用凭据或接口未返回时保留内置列表。 */
+async function refreshModels(acc, { force = false, ttl = 10 * 60 * 1000 } = {}) {
+  if (!force && dynamicAt && Date.now() - dynamicAt < ttl) return listModels();
+  if (!acc || !acc.cookie) return listModels();
+  try {
+    const r = await postJson(acc, '/alice/user/launch', {}, 15000);
+    const d = (r.json && r.json.data) || {};
+    const fc = d.feature_config || {};
+    const moa = fc.moa_config || d.moa_config || {};
+    const parsed = parseDynamicModels(moa.model_config_list || fc.model_config_list || []);
+    if (parsed.length) dynamicModels = parsed;
+  } catch { /* 保留已有列表 */ }
+  dynamicAt = Date.now();
+  return listModels();
 }
 
 const MODEL_ALIASES = {
-  auto: 'doubao-work', default: 'doubao-work', doubao: 'doubao-work', work: 'doubao-work', 'doubao-work-auto': 'doubao-work',
-  chat: 'doubao-chat', quick: 'doubao-chat', fast: 'doubao-chat', expert: 'doubao-chat-expert',
-  thinking: 'doubao-2.1-pro', 'doubao-thinking': 'doubao-2.1-pro', draw: 'doubao-draw', painting: 'doubao-draw',
-  image: 'doubao-draw', 'doubao-image': 'doubao-draw', seedream: 'doubao-draw',
-  'deepseek-v4.1': 'deepseek-v4.1-flash', 'deepseek-flash': 'deepseek-v4.1-flash', deepseek: 'deepseek-v4.1-flash',
-  glm: 'glm-5.4', 'glm-5-4': 'glm-5.4', 'glm-5-3': 'glm-5.3', kimi: 'kimi-k3.1-pro', qwen: 'qwen-4-max', mimo: 'mimo-v2.6-pro',
+  chat: 'doubao-chat', quick: 'doubao-chat', fast: 'doubao-chat', normal: 'doubao-chat', default: 'doubao-chat',
+  expert: 'doubao-chat-expert', thinking: 'doubao-chat-expert', auto: 'doubao-chat-expert',
+  work: 'doubao-chat-expert', doubao: 'doubao-chat-expert', 'doubao-work-auto': 'doubao-chat-expert',
+  draw: 'doubao-draw', painting: 'doubao-draw', image: 'doubao-draw', 'doubao-image': 'doubao-draw', seedream: 'doubao-draw',
+  deepseek: 'deepseek-v4.1-flash', glm: 'glm-5.4', kimi: 'kimi-k3.1-pro', qwen: 'qwen-4-max', mimo: 'mimo-v2.6-pro',
 };
 
-/** 解析模型名：精确 → 别名 → 前缀包含；未知模型退回「工作·自动」。 */
+/**
+ * 解析模型名：默认豆包聊天（非专家）；chat / expert 别名；第三方模型 id 原样使用；
+ * 旧的工作模式与基础版豆包 id 转到专家模式；绘画相关转到内部绘画模型。
+ */
 function resolveModel(name) {
+  const find = (id) => MODELS.find((x) => x.id === id);
   const raw = String(name || '').trim().toLowerCase();
-  if (!raw) return MODELS[2];
-  let m = MODELS.find((x) => x.id === raw);
-  if (m) return m;
-  if (MODEL_ALIASES[raw]) return MODELS.find((x) => x.id === MODEL_ALIASES[raw]);
-  m = MODELS.find((x) => raw.startsWith(x.id) || x.id.startsWith(raw) || raw.includes(x.id));
+  if (!raw) return find('doubao-chat');
+  if (MODEL_ALIASES[raw]) return find(MODEL_ALIASES[raw]);
+  if (PUBLIC_MODEL_IDS.includes(raw)) return find(raw);
+  if (LEGACY_TO_EXPERT.has(raw)) return find('doubao-chat-expert');
+  if (/专家|expert/.test(raw)) return find('doubao-chat-expert');
+  if (/draw|paint|image|seedream/.test(raw)) return find('doubao-draw');
+  const m = MODELS.find((x) => PUBLIC_MODEL_IDS.includes(x.id) && (raw.startsWith(x.id) || x.id.startsWith(raw) || raw.includes(x.id)));
   if (m) return m;
   const vendor = raw.split(/[-_\s]/)[0];
-  return MODELS.find((x) => x.id.startsWith(vendor) && vendor.length >= 3) || MODELS[2];
+  const byVendor = MODELS.find((x) => PUBLIC_MODEL_IDS.includes(x.id) && x.id.startsWith(vendor) && vendor.length >= 3);
+  if (byVendor) return byVendor;
+  return find('doubao-chat');
 }
 
 // ── Cookie 工具 ───────────────────────────────────────────────
@@ -443,7 +507,7 @@ function pickImages(urls) {
 
 module.exports = {
   BASE, BOT_ID, MODELS, PC_VERSION,
-  listModels, resolveModel,
+  listModels, refreshModels, resolveModel,
   parseCookieHeader, cookieValue, normalizeCookie,
   request, postJson, baseQuery, headers,
   getUserInfo, getQuota,

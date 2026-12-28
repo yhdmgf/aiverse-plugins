@@ -226,7 +226,11 @@ async function handle(req, res) {
     return;
   }
   if (!authOk(req)) { sendError(res, 401, 'invalid_api_key', 'Missing or invalid API key.'); return; }
-  if (req.method === 'GET' && p === '/models') { sendJson(res, 200, { object: 'list', data: upstream.listModels() }); return; }
+  if (req.method === 'GET' && p === '/models') {
+    try { await upstream.refreshModels(accounts.available()[0] || accounts.all()[0]); } catch { /* 回退内置列表 */ }
+    sendJson(res, 200, { object: 'list', data: upstream.listModels() });
+    return;
+  }
   if (req.method === 'POST' && (p === '/chat/completions' || p === '/completions')) {
     let body;
     try { body = JSON.parse(await readBody(req)); } catch (e) { sendError(res, 400, 'invalid_request_error', 'Malformed JSON body: ' + e.message); return; }
@@ -255,7 +259,7 @@ function localAddresses(bindHost) {
 
 function start() {
   if (server) {
-    const host = accounts.readConfig().host || '0.0.0.0';
+    const host = accounts.readConfig().host || '127.0.0.1';
     return Promise.resolve({ port: currentPort, host, addresses: localAddresses(host), already: true });
   }
   const cfg = accounts.readConfig();
@@ -268,7 +272,7 @@ function start() {
         : e.code === 'EACCES' ? '端口 ' + cfg.port + ' 需要更高权限' : String(e.message || e);
       reject(Object.assign(new Error(hint), { code: e.code }));
     });
-    const bindHost = cfg.host || '0.0.0.0';
+    const bindHost = cfg.host || '127.0.0.1';
     srv.listen(cfg.port, bindHost, () => { server = srv; currentPort = cfg.port; resolve({ port: cfg.port, host: bindHost, addresses: localAddresses(bindHost) }); });
   });
 }
@@ -286,7 +290,7 @@ function status() {
     running: Boolean(server),
     port: currentPort,
     host: accounts.readConfig().host,
-    addresses: server ? localAddresses(accounts.readConfig().host || '0.0.0.0') : [],
+    addresses: server ? localAddresses(accounts.readConfig().host || '127.0.0.1') : [],
     accounts: accounts.all().length,
     available: accounts.available().length,
     sessions: sessions.size,

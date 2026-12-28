@@ -3,16 +3,16 @@
     "configPage": "pages/config.html",
     "providers": [
       {
-        "baseUrl": "http://127.0.0.1:6767/v1",
+        "baseUrl": "http://127.0.0.1:6768/v1",
         "description": {
-          "default": "Local gateway served by this plugin on 127.0.0.1:6767. Start it from the plugin config page.",
-          "zh-CN": "由本插件提供的本地网关，监听 127.0.0.1:6767。在插件配置页启动即可。"
+          "default": "Local gateway served by this plugin on 127.0.0.1:6768. Start it from the plugin config page.",
+          "zh-CN": "由本插件提供的本地网关，监听 127.0.0.1:6768。在插件配置页启动即可。"
         },
         "format": "openai",
-        "id": "aiverse-doubao-web-local",
+        "id": "doubao-checkin-local",
         "name": {
-          "default": "Doubao Web (Plugin)",
-          "zh-CN": "豆包网页（插件内置）"
+          "default": "Doubao Web (Local)",
+          "zh-CN": "豆包网页（本地）"
         }
       }
     ],
@@ -107,15 +107,53 @@
           "default": "Check quota",
           "zh-CN": "查看额度"
         }
+      },
+      {
+        "id": "checkin",
+        "handler": "tools.checkin",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "Start check-in",
+          "zh-CN": "立即签到"
+        },
+        "description": {
+          "default": "Start one cookie-based check-in on explicit user request. Check checkin_status for the result.",
+          "zh-CN": "按配置用已导入的 Cookie 启动一次签到，仅在用户明确要求签到时调用。返回启动状态，结果请查 checkin_status。"
+        }
+      },
+      {
+        "id": "checkin_status",
+        "handler": "tools.checkin_status",
+        "inputSchema": "schemas/empty.input.json",
+        "title": {
+          "default": "Check-in status",
+          "zh-CN": "查看签到状态"
+        },
+        "description": {
+          "default": "Read check-in settings, progress and last result without operating the phone or browser.",
+          "zh-CN": "查看自动签到时间、当前进度和最近一次结果，不操作手机或网页。"
+        }
+      }
+    ],
+    "hooks": [
+      {
+        "id": "checkin-start",
+        "event": "app.started",
+        "handler": "hooks.wake"
+      },
+      {
+        "id": "checkin-enable",
+        "event": "plugin.enabled",
+        "handler": "hooks.wake"
       }
     ]
   },
   "description": {
-    "default": "Expose Doubao web (chat \u0026 work modes, third-party models, Seedream drawing) as a local OpenAI-compatible /v1 endpoint, with DeepSeek-style balance at /v1/user/balance.",
-    "zh-CN": "把豆包网页（对话/工作模式、第三方模型、Seedream 绘画）反代成本地 OpenAI 兼容 /v1 接口，/v1/user/balance 返回 DeepSeek 同款余额。"
+    "default": "Local fork of Doubao Web Gateway 1.1.2 with opt-in daily check-in using the saved login cookie and Doubao's official campaign API.",
+    "zh-CN": "基于豆包网页网关 1.1.2 的本地修改版。提供 OpenAI 兼容网关、额度查询及每日签到。签到使用已导入的登录 Cookie 直接调用豆包官方接口，不需要无障碍或浏览器。自动签到默认关闭。"
   },
   "engines": {
-    "pluginApi": "^1.0.0"
+    "pluginApi": "^1.1.0"
   },
   "icon": "zap",
   "id": "aiverse.doubao-gateway",
@@ -132,5 +170,5 @@
     "resident": true,
     "type": "javascript"
   },
-  "version": "1.1.2"
+  "version": "1.2.6"
 }

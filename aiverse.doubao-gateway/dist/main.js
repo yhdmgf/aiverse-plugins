@@ -4,14 +4,22 @@
  * 豆包网页网关插件 runtime 入口。
  */
 
-const fs = require('fs');
+const { hostBridge } = require('../lib/host');
+const { createCheckin } = require('../lib/checkin');
 const accounts = require('../lib/accounts');
 const server = require('../lib/server');
 const upstream = require('../lib/upstream');
+const host = hostBridge(reply);
+const checkin = createCheckin({ store: accounts, host });
 
 // ── 页面 handler（plugin.invoke） ─────────────────────────────
 
 const uiHandlers = {
+  'ui.checkin.status': checkin.status,
+  'ui.checkin.save': checkin.save,
+  'ui.checkin.start': () => checkin.start(),
+  'hooks.wake': checkin.wake,
+
   'ui.status': async () => ({
     ok: true,
     status: server.status(),
@@ -21,8 +29,8 @@ const uiHandlers = {
 
   'ui.config.save': async (args) => {
     const patch = {};
-    if (args.port !== undefined) patch.port = Number(args.port) || 6767;
-    if (args.host !== undefined) patch.host = String(args.host || '0.0.0.0');
+    if (args.port !== undefined) patch.port = Number(args.port) || 6768;
+    if (args.host !== undefined) patch.host = String(args.host || '127.0.0.1');
     if (args.apiKey !== undefined) patch.apiKey = String(args.apiKey || '');
     if (args.defaultModel !== undefined) patch.defaultModel = String(args.defaultModel || 'auto');
     if (args.autoStart !== undefined) patch.autoStart = Boolean(args.autoStart);
@@ -71,7 +79,10 @@ const uiHandlers = {
     }
   },
 
-  'ui.models': async () => ({ ok: true, models: upstream.listModels() }),
+  'ui.models': async () => {
+    try { await upstream.refreshModels(accounts.available()[0] || accounts.all()[0]); } catch { /* 回退内置列表 */ }
+    return { ok: true, models: upstream.listModels() };
+  },
 
   // 查看豆包额度：总额 + 套餐/赠送分组 + 各套餐到期时间
   'ui.quota': async () => {
@@ -99,13 +110,16 @@ const uiHandlers = {
 // ── 工具 handler（AI 调用） ───────────────────────────────────
 
 const toolHandlers = {
+  'tools.checkin': () => checkin.start(),
+  'tools.checkin_status': checkin.status,
+
   'tools.status': async () => {
     const st = server.status();
     const cfg = accounts.readConfig();
     return {
       ok: true,
       gateway: st,
-      baseUrl: 'http://' + (cfg.host || '0.0.0.0') + ':' + cfg.port + '/v1',
+      baseUrl: 'http://' + (cfg.host || '127.0.0.1') + ':' + cfg.port + '/v1',
       accounts: accounts.all().map((a) => accounts.publicView(a)),
       summary: st.running
         ? '网关运行中：端口 ' + st.port + '，豆包登录态 ' + st.available + ' 个可用'
@@ -114,9 +128,10 @@ const toolHandlers = {
   },
 
   'tools.models': async () => {
+    try { await upstream.refreshModels(accounts.available()[0] || accounts.all()[0]); } catch { /* 回退内置列表 */ }
     const models = upstream.listModels();
     const cfg = accounts.readConfig();
-    return { ok: true, total: models.length, defaultModel: cfg.defaultModel, models, summary: '共 ' + models.length + ' 个模型：对话/工作模式豆包、DeepSeek、GLM、Kimi、Qwen、MiMo 及绘画（doubao-draw）' };
+    return { ok: true, total: models.length, defaultModel: cfg.defaultModel, models, summary: '共 ' + models.length + ' 个模型：豆包聊天（默认）、豆包专家、豆包绘画与第三方模型' };
   },
 
   'tools.quota': async () => {
@@ -148,7 +163,7 @@ const toolHandlers = {
   },
 };
 
-const handlers = Object.assign({}, uiHandlers, toolHandlers);
+const handlers = Object.assign(Object.create(null), uiHandlers, toolHandlers);
 
 // ── JSON-RPC 循环 ────────────────────────────────────────────
 
@@ -159,7 +174,7 @@ function reply(obj) {
   process.stdout.write(JSON.stringify(obj) + '\n');
 }
 
-const ENVELOPE_METHODS = new Set(['ui.invoke', 'tool.invoke', 'plugin.invoke']);
+const ENVELOPE_METHODS = new Set(['ui.invoke', 'tool.invoke', 'plugin.invoke', 'hook.invoke']);
 
 function resolveHandler(msg) {
   const params = msg.params || {};
@@ -177,6 +192,8 @@ rl.on('line', async (line) => {
   } catch {
     return;
   }
+  if (!msg || typeof msg !== 'object') return;
+  if (!msg.method) { host.receive(msg); return; }
   const { handler, name, args } = resolveHandler(msg);
   if (!handler) {
     if (msg && msg.id != null) {
@@ -186,17 +203,21 @@ rl.on('line', async (line) => {
   }
   try {
     const result = await handler(args);
-    reply({ jsonrpc: '2.0', id: msg.id, result });
+    if (msg.id != null) reply({ jsonrpc: '2.0', id: msg.id, result });
   } catch (e) {
-    reply({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: String((e && e.message) || e) } });
+    if (msg.id != null) reply({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: String((e && e.message) || e) } });
   }
 });
 
-rl.on('close', () => {
-  process.stderr.write('[doubao-gateway] stdin closed, 保持常驻等待\n');
-});
-
-const keepAlive = setInterval(() => {}, 1 << 30);
+const schedule = setInterval(checkin.tick, 30000);
+checkin.wake();
+function shutdown() {
+  clearInterval(schedule);
+  checkin.close();
+  host.close();
+  server.stop().finally(() => process.exit(0));
+}
+rl.on('close', shutdown);
 
 // ── 自动启动网关 ─────────────────────────────────────────────
 
@@ -224,11 +245,7 @@ async function autoStartGateway() {
 
 autoStartGateway();
 
-process.on('SIGTERM', async () => {
-  clearInterval(keepAlive);
-  await server.stop();
-  process.exit(0);
-});
+process.on('SIGTERM', shutdown);
 
 process.on('uncaughtException', (e) => {
   process.stderr.write('[doubao-gateway] uncaughtException: ' + ((e && e.stack) || e) + '\n');

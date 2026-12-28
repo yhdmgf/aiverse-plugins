@@ -16,7 +16,7 @@ const DATA_DIR = process.env.AICODE_DATA_DIR || path.join(process.env.HOME || '/
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
-const DEFAULT_CONFIG = { host: '0.0.0.0', port: 6767, apiKey: '', defaultModel: 'auto', autoStart: true };
+const DEFAULT_CONFIG = { host: '127.0.0.1', port: 6768, apiKey: '', defaultModel: 'doubao-chat', autoStart: false };
 
 function ensureDir() { fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 }); }
 
