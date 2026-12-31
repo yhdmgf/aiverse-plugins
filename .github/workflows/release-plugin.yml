@@ -1,4 +1,4 @@
-name: 发布插件版本
+name: Release plugin
 
 # 发一次版本：改插件目录里 plugin.json 的 version → 打 tag 推上来，
 # tag 形如 aiverse.gateway/1.0.4（目录名或插件 id / 版本），第三段必须和 plugin.json 一致。
