@@ -1,13 +1,13 @@
 {
   "$schema": "https://raw.githubusercontent.com/jieapi/AiCode/main/plugins/schema/plugin.schema.json",
   "manifestVersion": 1,
-  "id": "community.new-year-theme",
+  "id": "jieapi.new-year-theme",
   "name": {
     "default": "Golden Goat",
     "zh-CN": "金羊迎春"
   },
   "version": "1.5.1",
-  "publisher": "community",
+  "publisher": "jieapi",
   "repository": "https://github.com/yhdmgf/aiverse-plugins",
   "description": {
     "default": "Year of the Goat theme with a custom sticker icon set via glyphs for 112 Feather icons, plus cinnabar, honey-gold and jade palettes.",
