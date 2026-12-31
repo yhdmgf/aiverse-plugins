@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/yhdmgf/aiverseRules/main/index.json
 
 1. 改插件目录下 `plugin.json` 的 `version`；
 2. 打 tag 推上去，tag 形如 `aiverse.qq-bot/0.2.1`（插件 id / 新版本号，必须与 `plugin.json` 一致）；
-3. `Release plugin` 工作流校验版本后打包，产物 `.artifacts/{id}_{version}.zip`，自动创建同名 Release 并挂上这个 zip。
+3. `发布插件版本` 工作流校验版本后打包，产物 `.artifacts/{id}_{version}.zip`，自动创建同名 Release 并挂上这个 zip。
 
 资产文件名固定为 `{id}_{version}.zip`，zip 根目录直接是 `plugin.json`，商店按这个名字取包。
 
