@@ -1,0 +1,425 @@
+{
+  "schemaVersion": 1,
+  "name": "金羊迎春",
+  "app": {
+    "light": {
+      "primary": "#C83E33",
+      "secondary": "#B57A18",
+      "tertiary": "#2D7D6D",
+      "background": "#FFF8F0",
+      "surface": "#FFFFFF",
+      "surfaceVariant": "#FCEEE4",
+      "onSurface": "#35211C",
+      "onSurfaceVariant": "#70564D",
+      "outline": "#BFA093",
+      "outlineVariant": "#F0DDD0"
+    },
+    "dark": {
+      "primary": "#FF8C7A",
+      "secondary": "#F0C36A",
+      "tertiary": "#6FCBB8",
+      "background": "#170C10",
+      "surface": "#24141C",
+      "surfaceVariant": "#36202B",
+      "onSurface": "#F9EEE8",
+      "onSurfaceVariant": "#CEB5AD",
+      "outline": "#96716A",
+      "outlineVariant": "#462833"
+    }
+  },
+  "terminal": {
+    "background": "#160A0F",
+    "foreground": "#F6E6DC",
+    "cursor": "#F0C36A",
+    "ansi": [
+      "#2B1822",
+      "#E85447",
+      "#57B892",
+      "#E8B44C",
+      "#6FA8DC",
+      "#C77DBB",
+      "#5CC8BD",
+      "#EAD6CA",
+      "#563443",
+      "#FF8578",
+      "#7FDCA8",
+      "#FFD57A",
+      "#9BC8F0",
+      "#E3A4D4",
+      "#8FE6DA",
+      "#FFF4EC"
+    ]
+  },
+  "editor": {
+    "light": {
+      "background": "#FFFBF5",
+      "foreground": "#35211C",
+      "comment": "#9A8174",
+      "string": "#2E7D52",
+      "keyword": "#C83E33",
+      "number": "#B76E00",
+      "function": "#8E3B62",
+      "type": "#1D7475",
+      "variable": "#35211C",
+      "constant": "#B54A1E",
+      "operator": "#7A4A3B",
+      "selection": "#F6DCC8"
+    },
+    "dark": {
+      "background": "#1A0E14",
+      "foreground": "#F5E6DE",
+      "comment": "#A0847B",
+      "string": "#8AD8BE",
+      "keyword": "#FF9182",
+      "number": "#F4C56E",
+      "function": "#E6A3D1",
+      "type": "#7FD6CC",
+      "variable": "#F2D9CE",
+      "constant": "#FFB88A",
+      "operator": "#E8B4A6",
+      "selection": "#3D1F2B"
+    }
+  },
+  "background": {
+    "file": "images/new-year-bg.png",
+    "opacity": 0.12
+  },
+  "glyphs": {
+    "activity": {
+      "file": "icons/glyph-activity.png"
+    },
+    "alert-circle": {
+      "file": "icons/glyph-alert-circle.png"
+    },
+    "archive": {
+      "file": "icons/glyph-archive.png"
+    },
+    "arrow-down": {
+      "file": "icons/glyph-arrow-down.png"
+    },
+    "arrow-left": {
+      "file": "icons/glyph-arrow-left.png"
+    },
+    "arrow-right": {
+      "file": "icons/glyph-arrow-right.png"
+    },
+    "arrow-up": {
+      "file": "icons/glyph-arrow-up.png"
+    },
+    "bar-chart-2": {
+      "file": "icons/glyph-bar-chart-2.png"
+    },
+    "bell": {
+      "file": "icons/glyph-bell.png"
+    },
+    "book": {
+      "file": "icons/glyph-book.png"
+    },
+    "book-open": {
+      "file": "icons/glyph-book-open.png"
+    },
+    "box": {
+      "file": "icons/glyph-box.png"
+    },
+    "camera": {
+      "file": "icons/glyph-camera.png"
+    },
+    "check": {
+      "file": "icons/glyph-check.png"
+    },
+    "check-circle": {
+      "file": "icons/glyph-check-circle.png"
+    },
+    "check-square": {
+      "file": "icons/glyph-check-square.png"
+    },
+    "chevron-down": {
+      "file": "icons/glyph-chevron-down.png"
+    },
+    "chevron-left": {
+      "file": "icons/glyph-chevron-left.png"
+    },
+    "chevron-right": {
+      "file": "icons/glyph-chevron-right.png"
+    },
+    "chevron-up": {
+      "file": "icons/glyph-chevron-up.png"
+    },
+    "chevrons-down": {
+      "file": "icons/glyph-chevrons-down.png"
+    },
+    "chevrons-up": {
+      "file": "icons/glyph-chevrons-up.png"
+    },
+    "clipboard": {
+      "file": "icons/glyph-clipboard.png"
+    },
+    "clock": {
+      "file": "icons/glyph-clock.png"
+    },
+    "cloud": {
+      "file": "icons/glyph-cloud.png"
+    },
+    "cloud-off": {
+      "file": "icons/glyph-cloud-off.png"
+    },
+    "code": {
+      "file": "icons/glyph-code.png"
+    },
+    "compass": {
+      "file": "icons/glyph-compass.png"
+    },
+    "copy": {
+      "file": "icons/glyph-copy.png"
+    },
+    "corner-down-right": {
+      "file": "icons/glyph-corner-down-right.png"
+    },
+    "corner-up-left": {
+      "file": "icons/glyph-corner-up-left.png"
+    },
+    "cpu": {
+      "file": "icons/glyph-cpu.png"
+    },
+    "database": {
+      "file": "icons/glyph-database.png"
+    },
+    "download": {
+      "file": "icons/glyph-download.png"
+    },
+    "download-cloud": {
+      "file": "icons/glyph-download-cloud.png"
+    },
+    "edit-2": {
+      "file": "icons/glyph-edit-2.png"
+    },
+    "edit-3": {
+      "file": "icons/glyph-edit-3.png"
+    },
+    "external-link": {
+      "file": "icons/glyph-external-link.png"
+    },
+    "eye": {
+      "file": "icons/glyph-eye.png"
+    },
+    "eye-off": {
+      "file": "icons/glyph-eye-off.png"
+    },
+    "file": {
+      "file": "icons/glyph-file.png"
+    },
+    "file-plus": {
+      "file": "icons/glyph-file-plus.png"
+    },
+    "file-text": {
+      "file": "icons/glyph-file-text.png"
+    },
+    "folder": {
+      "file": "icons/glyph-folder.png"
+    },
+    "folder-plus": {
+      "file": "icons/glyph-folder-plus.png"
+    },
+    "git-branch": {
+      "file": "icons/glyph-git-branch.png"
+    },
+    "git-commit": {
+      "file": "icons/glyph-git-commit.png"
+    },
+    "git-merge": {
+      "file": "icons/glyph-git-merge.png"
+    },
+    "github": {
+      "file": "icons/glyph-github.png"
+    },
+    "globe": {
+      "file": "icons/glyph-globe.png"
+    },
+    "hard-drive": {
+      "file": "icons/glyph-hard-drive.png"
+    },
+    "heart": {
+      "file": "icons/glyph-heart.png"
+    },
+    "help-circle": {
+      "file": "icons/glyph-help-circle.png"
+    },
+    "image": {
+      "file": "icons/glyph-image.png"
+    },
+    "info": {
+      "file": "icons/glyph-info.png"
+    },
+    "key": {
+      "file": "icons/glyph-key.png"
+    },
+    "layers": {
+      "file": "icons/glyph-layers.png"
+    },
+    "link": {
+      "file": "icons/glyph-link.png"
+    },
+    "lock": {
+      "file": "icons/glyph-lock.png"
+    },
+    "maximize": {
+      "file": "icons/glyph-maximize.png"
+    },
+    "menu": {
+      "file": "icons/glyph-menu.png"
+    },
+    "message-square": {
+      "file": "icons/glyph-message-square.png"
+    },
+    "minimize": {
+      "file": "icons/glyph-minimize.png"
+    },
+    "minimize-2": {
+      "file": "icons/glyph-minimize-2.png"
+    },
+    "minus": {
+      "file": "icons/glyph-minus.png"
+    },
+    "minus-square": {
+      "file": "icons/glyph-minus-square.png"
+    },
+    "monitor": {
+      "file": "icons/glyph-monitor.png"
+    },
+    "moon": {
+      "file": "icons/glyph-moon.png"
+    },
+    "more-horizontal": {
+      "file": "icons/glyph-more-horizontal.png"
+    },
+    "more-vertical": {
+      "file": "icons/glyph-more-vertical.png"
+    },
+    "music": {
+      "file": "icons/glyph-music.png"
+    },
+    "package": {
+      "file": "icons/glyph-package.png"
+    },
+    "pause": {
+      "file": "icons/glyph-pause.png"
+    },
+    "pie-chart": {
+      "file": "icons/glyph-pie-chart.png"
+    },
+    "play": {
+      "file": "icons/glyph-play.png"
+    },
+    "play-circle": {
+      "file": "icons/glyph-play-circle.png"
+    },
+    "plus": {
+      "file": "icons/glyph-plus.png"
+    },
+    "power": {
+      "file": "icons/glyph-power.png"
+    },
+    "refresh-cw": {
+      "file": "icons/glyph-refresh-cw.png"
+    },
+    "rotate-ccw": {
+      "file": "icons/glyph-rotate-ccw.png"
+    },
+    "rotate-cw": {
+      "file": "icons/glyph-rotate-cw.png"
+    },
+    "save": {
+      "file": "icons/glyph-save.png"
+    },
+    "scissors": {
+      "file": "icons/glyph-scissors.png"
+    },
+    "search": {
+      "file": "icons/glyph-search.png"
+    },
+    "server": {
+      "file": "icons/glyph-server.png"
+    },
+    "settings": {
+      "file": "icons/glyph-settings.png"
+    },
+    "share-2": {
+      "file": "icons/glyph-share-2.png"
+    },
+    "shield": {
+      "file": "icons/glyph-shield.png"
+    },
+    "shield-off": {
+      "file": "icons/glyph-shield-off.png"
+    },
+    "shopping-bag": {
+      "file": "icons/glyph-shopping-bag.png"
+    },
+    "sliders": {
+      "file": "icons/glyph-sliders.png"
+    },
+    "smartphone": {
+      "file": "icons/glyph-smartphone.png"
+    },
+    "square": {
+      "file": "icons/glyph-square.png"
+    },
+    "star": {
+      "file": "icons/glyph-star.png"
+    },
+    "sun": {
+      "file": "icons/glyph-sun.png"
+    },
+    "tablet": {
+      "file": "icons/glyph-tablet.png"
+    },
+    "tag": {
+      "file": "icons/glyph-tag.png"
+    },
+    "target": {
+      "file": "icons/glyph-target.png"
+    },
+    "terminal": {
+      "file": "icons/glyph-terminal.png"
+    },
+    "tool": {
+      "file": "icons/glyph-tool.png"
+    },
+    "trash-2": {
+      "file": "icons/glyph-trash-2.png"
+    },
+    "type": {
+      "file": "icons/glyph-type.png"
+    },
+    "upload": {
+      "file": "icons/glyph-upload.png"
+    },
+    "upload-cloud": {
+      "file": "icons/glyph-upload-cloud.png"
+    },
+    "user": {
+      "file": "icons/glyph-user.png"
+    },
+    "users": {
+      "file": "icons/glyph-users.png"
+    },
+    "video": {
+      "file": "icons/glyph-video.png"
+    },
+    "wifi": {
+      "file": "icons/glyph-wifi.png"
+    },
+    "wifi-off": {
+      "file": "icons/glyph-wifi-off.png"
+    },
+    "x": {
+      "file": "icons/glyph-x.png"
+    },
+    "x-circle": {
+      "file": "icons/glyph-x-circle.png"
+    },
+    "zap": {
+      "file": "icons/glyph-zap.png"
+    }
+  }
+}
