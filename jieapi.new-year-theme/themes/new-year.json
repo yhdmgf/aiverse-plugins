@@ -406,6 +406,12 @@
     "video": {
       "file": "icons/glyph-video.png"
     },
+    "volume-2": {
+      "file": "icons/glyph-volume-2.png"
+    },
+    "wand-sparkles": {
+      "file": "icons/glyph-wand-sparkles.png"
+    },
     "wifi": {
       "file": "icons/glyph-wifi.png"
     },
